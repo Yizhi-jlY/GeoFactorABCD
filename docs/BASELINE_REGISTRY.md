@@ -59,6 +59,14 @@ Qwen3.5/3.6/3.8 的 `config.json` 均含 `vision_config`、`image_token_id`，�
 B 到 **14.70%**、C 到 **15.28%**（`_bench_cover/table.md`）；width 轴仍最差（19.16%）。
 仍未超过 category_prior 12.23%，负结果保留。
 
+**真实场景 ABC 端到端（2026-12-01，`results/S6_arkit_real/abc_chair/`）**：在 ARKitScenes 真实
+chair 场景（3 椅，严格 GT 分离，q0=Qwen/prior，GT 仅评测）上跑通 A/B/C 全矩阵。**A/B/C 全部劣于
+无优化初始**：qwen 初始化下 depth_box 13.85% / category_prior 9.42%，而 A 25.68%、B 25.71%、
+C 25.71%；prior 初始化下更差（A 39.75%），且 B 信息选择病态发散到 253%（宽度顶到 15m bounds，
+B-random 稳定 26.9%）。C 两档均 0 动作（连续尺寸膨胀无离散修复目标）。与合成集结论同向且更严重，
+真实数据强化"A 线尺寸膨胀 / 深度轴不可辨识"与"B 线病态子集"机制。带 oracle 定位，单场景，
+Level-M 几何上界，非论文主表、非端到端自主成绩。完整分析 `results/S6_arkit_real/abc_chair/ANALYSIS.md`。
+
 **A 线多起点（本轮新增，负结果）**：固定 5 起点（yaw ±0.15、log-size ±0.10），按
 **train loss** 选择（不使用 GT），test 8 景：单起点 14.895% → 多起点 **15.193%**
 （反而 +0.30 pp）；`base` 起点 0/8 次被选中（yaw+ 4、yaw- 1、size+ 1、size- 2）。

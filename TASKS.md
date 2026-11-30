@@ -61,7 +61,7 @@
 |---|---|
 | 单场景端到端（合成） | 完成 |
 | **Level-V 统一基准（契约 + 数据审计 + 首个 baseline）** | **完成** |
-| Level-M 1 场景（真实） | **完成（管线验证）** | ARKitScenes 2 场景真实 GT 审计打通；端到端待续 |
+| Level-M 1 场景（真实） | **完成（ABC 端到端）** | ARKitScenes chair 场景（40753679，3 椅）严格 GT 分离端到端：`scripts/build_arkit_scene.py`（q0=Qwen/prior，GT 仅在 gt）+ `run_arkit_abc.py`；`results/S6_arkit_real/abc_chair/` 含 report/table/ANALYSIS/vis。A/B/C 均劣于初始（A 25.7% vs depth_box 13.9%/prior 9.4%），B 在 prior 初始化病态发散 253%，C 0 动作；oracle 定位，Level-M 非论文主表 |
 | Level-M 10 场景 / 50–100 场景（真实） | 进行中：ARKitScenes 无需授权，按 video_id 渐进扩量；3D-FRONT 官方渠道失效 |
 | 多设置（RGB-only / +户型 / +深度 / 已知位姿） | 合成链路上已实现 4 种因子开关 |
 | Level-M 与 Level-V 分层禁止混排 | 完成（写入 `REVIEW/S4_real_data/INDEX.md`） |
@@ -100,5 +100,5 @@
 | **正式实验矩阵与执行状态** | **完成（`docs/07_实验矩阵.md`）** |
 | 权威登记表 / 交接记录 | 完成（`docs/BASELINE_REGISTRY.md`、`docs/AI_HANDOFF.md`） |
 | GitHub 两仓 | 完成（已推送，两仓本地与 `origin/main` 一致；最新提交以 `git log -1` 为准） |
-| 两仓单测 | 完成（**ABC 61 项 / ABCD 68 项**全通过；本轮新增 r3dbench 4 + mindcube 5 + arkit_real 4 项） |
+| 两仓单测 | 完成（**ABC 65 项 / ABCD 72 项**全通过；本轮新增 r3dbench 4 + mindcube 5 + arkit_real 4 + arkit_scene 4 项） |
 | **checkpoint 级恢复** | **完成**：`geofactor/checkpoint.py`（append-only jsonl + 原子 state + spec 指纹 + 崩溃半行原子压缩）、`tests/test_checkpoint.py`（5 项）、`scripts/run_benchmark.py --checkpoint-dir`；三阶段中断-恢复演示 `results/infra_checkpoint/recovery_check.json`（`rows_equal_excluding_elapsed: true`） |
