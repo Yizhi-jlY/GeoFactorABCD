@@ -27,7 +27,7 @@ class Problem:
         kind=f["kind"]; value=np.asarray(f["value"],float)
         # choice swaps object or corner association, never observed image values.
         a={**f,**(choice or {})}
-        if kind in ("pixel","line","silhouette","points","plan_point","plan_center","floor","size","center"):
+        if kind in ("pixel","line","silhouette","points","plan_point","plan_center","floor","size","size_prior","center"):
             q=self.q(x,a["object"])
             pts=cuboid(q)
         if kind in ("pixel","line","silhouette"):
