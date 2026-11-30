@@ -1,63 +1,49 @@
-"""Qwen-driven D annotator: emits the strict vector contract, then compiles to factors."""
-import json
+"""Predict D annotations and compile candidate factors from original pixels."""
+
 from pathlib import Path
-import numpy as np
+
 from PIL import Image
 
-from .contract import validate, minimal_prompt
+from .contract import minimal_prompt, validate
 from .compile import factors
 
 
-def _normalise(doc, view_id, w, h):
-    """Repair only *format* issues (view id / canvas); never invent geometry."""
-    if not isinstance(doc, dict):
-        raise ValueError("D response is not an object")
-    doc.setdefault("view_id", view_id)
-    doc["view_id"] = view_id
-    doc["width"] = int(w)
-    doc["height"] = int(h)
-    doc["coordinate_system"] = "original_pixel_xy"
-    for obj in doc.get("objects", []):
-        for p in obj.get("points", []):
-            if p.get("visibility") == "visible" and p.get("xy") is not None:
-                x, y = p["xy"]
-                p["xy"] = [float(np.clip(x, 0, w - 1)), float(np.clip(y, 0, h - 1))]
-        for e in obj.get("edges", []):
-            seg = e.get("segment")
-            if seg is not None:
-                e["segment"] = [[float(np.clip(a, 0, w - 1)), float(np.clip(b, 0, h - 1))] for a, b in seg]
-    return doc
-
-
-def predict_view(model, image_path, view_id=None, objects=None, max_attempts=2):
-    with Image.open(image_path) as im:
-        w, h = im.size
+def predict_view(model, image_path, view_id=None, objects=None, max_attempts=2, *, points_only=False):
+    with Image.open(image_path) as image:
+        width, height = image.size
     vid = view_id or Path(image_path).stem
-    prompt = minimal_prompt(vid, w, h, objects or {})
+    prompt = minimal_prompt(vid, width, height, objects or {}, points_only=points_only)
     last = None
     for _ in range(max_attempts):
         try:
-            doc = model.ask_json(prompt, [str(image_path)])
-            return validate(_normalise(doc, vid, w, h), objects=objects, view=vid)
-        except Exception as e:  # noqa: BLE001 - retried once with a stricter reminder
-            last = e
-            prompt = prompt + "\nYour previous reply violated the schema. Reply with valid JSON only."
+            doc = validate(model.ask_json(prompt, [str(image_path)], retries=0), objects=objects, view=vid)
+            if (doc["width"], doc["height"]) != (width, height):
+                raise ValueError("canvas does not match original image")
+            return doc
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            last = exc
+            prompt = (prompt + "\nYour previous reply violated the schema. "
+                      "Use the exact image dimensions and keep all coordinates inside the canvas.")
     raise ValueError(f"D annotation failed for {vid}: {last}")
 
 
 def annotate_scene(model, raw, root, views=None, verified=False, **kw):
-    """Return candidate factors produced from D annotations (guard/test views excluded)."""
+    """Return candidate factors, valid documents and per-view contract errors."""
     root = Path(root)
-    view_ids = views or [v["id"] for v in raw["views"] if v.get("role") == "candidate"]
-    objs = {o["id"] for o in raw["objects"]}
+    candidates = {v["id"]: v for v in raw["views"] if v.get("role") == "candidate"}
+    view_ids = list(candidates) if views is None else views
+    objs = {o["id"]: o.get("category") for o in raw["objects"]}
     out, docs, errors = [], {}, {}
     for vid in view_ids:
-        v = next(v for v in raw["views"] if v["id"] == vid)
+        if vid not in candidates:
+            raise ValueError(f"not a candidate view: {vid}")
+        image_path = root / candidates[vid]["image"]
         try:
-            doc = predict_view(model, root / v["image"], vid, objs)
-        except Exception as e:  # noqa: BLE001
-            errors[vid] = f"{type(e).__name__}: {e}"
+            doc = predict_view(model, image_path, vid, objs, points_only=kw.get("mode") == "points")
+        except ValueError as exc:
+            errors[vid] = f"{type(exc).__name__}: {exc}"
             continue
         docs[vid] = doc
-        out.extend(factors(doc, Image.open(root / v["image"]), verified=verified, **kw))
+        with Image.open(image_path) as image:
+            out.extend(factors(doc, image, verified=verified, **kw))
     return out, docs, errors

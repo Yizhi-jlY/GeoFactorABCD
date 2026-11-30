@@ -105,6 +105,7 @@ class TestPerceptionAndAssociation(unittest.TestCase):
 class TestQwenContract(unittest.TestCase):
     def test_extract_json_handles_fences(self):
         self.assertEqual(extract_json('```json\n{"a": 1}\n```'), {"a": 1})
+        self.assertEqual(extract_json('{"description": "loose brace }"}'), {"description": "loose brace }"})
         with self.assertRaises(ValueError):
             extract_json("not json")
 

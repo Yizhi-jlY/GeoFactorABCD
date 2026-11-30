@@ -47,14 +47,22 @@ def validate(doc,objects=None,view=None):
                     elif seg is not None: raise ValueError("nonvisible edge segment")
     return doc
 
-def minimal_prompt(view_id,w,h,objects):
+def minimal_prompt(view_id,w,h,objects,*,points_only=False):
     # Fixed corner convention for all views, do not invent unseen points.
+    if points_only:
+        geometry = ('For each object return only confidently identified visible corners. '
+                    'Omit uncertain or hidden corners and use an empty edges array. ')
+        edges = '[]'
+    else:
+        geometry = ('For each object return visible geometric corners and edges '
+                    '(only visible portion for partially occluded edge). '
+                    'For hidden points/edges use null and visibility occluded/unknown/out_of_frame. ')
+        edges = ('[{"corners":[0,1],"axis":"height","segment":[[x1,y1],[x2,y2]],'
+                 '"visibility":"partial","confidence":0.8}]')
     return (f"Annotate scene view {view_id}, original image {w}x{h}. Coordinate x right, y down; original pixels, not resized. "
       "Object IDs below are allowed. Corner index = 4*x_side + 2*y_side + z_side, low=0 high=1 in canonical object frame; "
       "if side orientation uncertain mark unknown. Axis: bit4 length, bit2 width, bit1 height. "
-      "For each object return visible geometric corners and edges (only visible portion for partially occluded edge). "
-      "For hidden points/edges use null and visibility occluded/unknown/out_of_frame; no estimated hidden geometry. "
-      "Confidence from 0 to 1. No metric values. Return JSON only, schema "
+      + geometry + "Confidence from 0 to 1. No metric values. Return JSON only, schema "
       '{"view_id":"...","width":W,"height":H,"coordinate_system":"original_pixel_xy","objects":[{"id":"...","points":'
-      '[{"corner":0,"xy":[x,y],"visibility":"visible","confidence":0.8}],"edges":[{"corners":[0,1],"axis":"height",'
-      '"segment":[[x1,y1],[x2,y2]],"visibility":"partial","confidence":0.8}]}]}. Allowed objects: '+str(objects))
+      '[{"corner":0,"xy":[x,y],"visibility":"visible","confidence":0.8}],"edges":'
+      + edges + '}]}. Allowed objects: ' + str(objects))

@@ -21,18 +21,8 @@ def extract_json(text):
     start = text.find("{")
     if start < 0:
         raise ValueError("no JSON object in response")
-    depth = 0
-    for i in range(start, len(text)):
-        if text[i] == "{":
-            depth += 1
-        elif text[i] == "}":
-            depth -= 1
-            if depth == 0:
-                obj = json.loads(text[start:i + 1])
-                if not isinstance(obj, dict):
-                    raise ValueError("expected a JSON object")
-                return obj
-    raise ValueError("unbalanced JSON in response")
+    obj, _ = json.JSONDecoder().raw_decode(text[start:])
+    return obj
 
 
 parse_json = extract_json
@@ -48,11 +38,12 @@ class QwenVL:
         self.revision = revision
         self.max_new_tokens = max_new_tokens
         self.log_path = Path(log_path) if log_path else None
+        pixel_limits = {k: v for k, v in {"min_pixels": min_pixels, "max_pixels": max_pixels}.items()
+                        if v is not None}
         self.processor = AutoProcessor.from_pretrained(model_id, revision=revision,
-                                                       local_files_only=local_files_only,
-                                                       min_pixels=min_pixels, max_pixels=max_pixels)
+                                                       local_files_only=local_files_only, **pixel_limits)
         self.model = AutoModelForImageTextToText.from_pretrained(
-            model_id, revision=revision, torch_dtype=getattr(torch, dtype),
+            model_id, revision=revision, dtype=getattr(torch, dtype),
             device_map=device_map, local_files_only=local_files_only).eval()
 
     def ask(self, prompt, images=(), max_new_tokens=None, temperature=0.0):
@@ -60,7 +51,11 @@ class QwenVL:
         from PIL import Image
         content = []
         for p in images:
-            im = Image.open(p).convert("RGB") if isinstance(p, (str, Path)) else p.convert("RGB")
+            if isinstance(p, (str, Path)):
+                with Image.open(p) as source:
+                    im = source.convert("RGB")
+            else:
+                im = p.convert("RGB")
             content.append({"type": "image", "image": im})
         content.append({"type": "text", "text": prompt})
         messages = [{"role": "user", "content": content}]
@@ -72,28 +67,36 @@ class QwenVL:
             gen_kwargs.update(do_sample=True, temperature=temperature)
         else:
             gen_kwargs.update(do_sample=False)
-        t0 = time.time()
+        t0 = time.perf_counter()
         with torch.inference_mode():
             out = self.model.generate(**inputs, **gen_kwargs)
-        text = self.processor.batch_decode(out[:, inputs["input_ids"].shape[1]:],
-                                           skip_special_tokens=True)[0]
+        input_tokens = inputs["input_ids"].shape[1]
+        generated = out[:, input_tokens:]
+        text = self.processor.batch_decode(generated, skip_special_tokens=True)[0]
         if self.log_path:
+            try:
+                extract_json(text)
+                json_valid = True
+            except ValueError:
+                json_valid = False
             with open(self.log_path, "a", encoding="utf8") as f:
                 f.write(json.dumps({"model": self.model_id, "revision": self.revision,
                                     "prompt": prompt, "images": [str(i) for i in images],
-                                    "response": text, "seconds": round(time.time() - t0, 3)},
+                                    "response": text, "seconds": round(time.perf_counter() - t0, 3),
+                                    "input_tokens": input_tokens, "output_tokens": generated.shape[1],
+                                    "json_valid": json_valid},
                                    ensure_ascii=False) + "\n")
         return text
 
     def ask_json(self, prompt, images=(), retries=2, repair_hint=True):
         last = None
-        for attempt in range(retries + 1):
-            text = self.ask(prompt if not last else
+        for _ in range(retries + 1):
+            text = self.ask(prompt if not last or not repair_hint else
                             prompt + "\nYour previous reply was invalid JSON. Reply with JSON only.",
                             images)
             try:
                 return extract_json(text)
-            except Exception as e:  # noqa: BLE001 - retry with a stricter instruction
+            except ValueError as e:
                 last = f"{type(e).__name__}: {e}"
         raise ValueError(f"could not parse VLM JSON after {retries + 1} attempts: {last}")
 
@@ -162,12 +165,19 @@ def label_prompt(raw, view_ids):
                                           "object": f.get("object")} for f in candidates]}))
 
 
+def label_inputs(raw, root):
+    """Build the B prompt and image list from candidate evidence."""
+    views = [v for v in raw["views"]
+             if v.get("role", "candidate") == "candidate"
+             and any(f.get("view") == v["id"] and f["role"] == "candidate" for f in raw["factors"])]
+    images = [str(Path(root) / v["image"]) for v in views]
+    return label_prompt(raw, [v["id"] for v in views]), images
+
+
 def label_scene(model, raw, root):
     """Label candidate factors from images only; guard/test factors are not exposed."""
-    views = [v for v in raw["views"]
-             if any(f.get("view") == v["id"] and f["role"] == "candidate" for f in raw["factors"])]
-    images = [str(Path(root) / v["image"]) for v in views]
-    return apply_labels(raw, model.ask_json(label_prompt(raw, [v["id"] for v in views]), images))
+    prompt, images = label_inputs(raw, root)
+    return apply_labels(raw, model.ask_json(prompt, images))
 
 
 def repair_proposer(model, images, render_fn=None):

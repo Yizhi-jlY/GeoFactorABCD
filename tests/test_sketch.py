@@ -5,8 +5,10 @@ from PIL import Image
 from geofactor.sketch.synthetic import make_scene
 from geofactor.sketch.contract import validate,pixel_to_unit,unit_to_pixel
 from geofactor.sketch.render import layer,composite,preserve_metrics,svg
-from geofactor.sketch.metrics import evaluate
+from geofactor.sketch.metrics import evaluate, renderer_reference
 from geofactor.sketch.compile import assemble,factors
+from geofactor.sketch.predict import predict_view
+from geofactor.providers.qwen import MockVL
 from geofactor.sketch.raster_decode import decode_rgba
 from geofactor.sketch.consistency import triangulate,project,multiview_residual
 from geofactor.sketch.reward import reward
@@ -35,6 +37,23 @@ class TestSketch(unittest.TestCase):
         self.assertEqual(evaluate(empty,d)["pck_recall_all_gt"],0.)
         self.assertGreater(reward(d,d,split="train")[0],reward(empty,d,split="train")[0])
         with self.assertRaises(ValueError):reward(d,d,split="test")
+    def test_renderer_reference_uses_track_ids(self):
+        points = [{"corner": 0, "visible": True, "xy": [20, 30]},
+                  {"corner": 1, "visible": True, "xy": [20, 40]}]
+        world = {"id": "o2", "points": points, "edges": [{"corners": [0, 1], "visible": True}]}
+        raw = {"objects": [{"id": "t0"}], "gt": [{"id": "t0", "gt_id": "o2"}],
+               "gt_views": {"v0": {"size": [640, 480], "objects": [world]}}}
+        doc = renderer_reference(raw, "v0")
+        self.assertEqual(doc["objects"][0]["id"], "t0")
+        self.assertEqual(evaluate(doc, doc)["pck_recall_all_gt"], 1.0)
+        self.assertEqual(evaluate(doc, doc)["edge_n_gt"], 1)
+
+    def test_prediction_rejects_out_of_canvas_coordinates(self):
+        doc = copy.deepcopy(self.docs[0])
+        doc["objects"][0]["points"][0].update(visibility="visible", xy=[doc["width"], 0])
+        model = MockVL(responses=[doc])
+        with self.assertRaisesRegex(ValueError, "visible point coordinate"):
+            predict_view(model, self.root / "v0.png", "v0", max_attempts=1)
     def test_factors_and_guard(self):
         docs=self.docs[:2];s=assemble(self.scene,docs,self.root)
         fs=[f for f in s["factors"] if f["id"].startswith("D:")]

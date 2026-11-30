@@ -1,77 +1,54 @@
 # 服务器部署（lf2）
 
-两个项目在服务器上的固定位置：
-
-| 项目 | 路径 | 看板（仅 localhost） |
+| 项目 | 源码目录 | 本地看板 |
 |---|---|---|
+| GeoFactorABC | `~/Desktop/GeoFactorABC` | `http://127.0.0.1:8765/` |
 | GeoFactorABCD | `~/Desktop/GeoFactorABCD` | `http://127.0.0.1:8766/` |
-| GeoFactorABCDD | `~/Desktop/GeoFactorABCDD` | `http://127.0.0.1:8766/` |
 
-## 1. 环境
+## 环境、数据和权重
 
-`$HOME` 是网络存储（`storage:/home`），解包 PyTorch 这类大 wheel 会慢到不可用，
-因此把虚拟环境放在**本地磁盘**：
+lf2 的 `~/local` 挂载在本地 XFS，家目录挂载在网络存储。当前运行使用 `~/local/geofactor/venv`，依赖版本见 P1 看板的运行记录。两个源码目录的脚本各自从所在仓库导入 `geofactor`。重新为单一仓库创建环境时，可用 `GEOFAC_VENV` 指定本地磁盘上的独立目录。
 
 ```bash
-bash deploy/setup_server.sh          # 自动选择 /tmp/geofactor-venv（本地 ext4）
-source /tmp/geofactor-venv/bin/activate
+ROOT="$HOME/local/geofactor"
+PY="$ROOT/venv/bin/python"
+DATASET="$ROOT/data/p1-server"
+REV=ebb281ec70b05090aa6165b016eac8ec08e71b17
+MODEL="$ROOT/models/Qwen3-VL-4B-Instruct-$REV"
+test "$(cat "$MODEL/VERIFIED_REVISION")" = "$REV"
 ```
 
-若想放回 home，设置 `GEOFAC_VENV=$HOME/.venvs/geofactor` 再执行（会慢很多）。
+`p1-server` 是固定种子的受控合成集，划分为 train 6 / val 4 / test 4。生成参数为 `scripts/build_dataset.py --train 6 --val 4 --test 4 --n-objects 3 --n-views 4`，需要为输出另选一个目录。GPU pilot 使用 test 的 1200–1203 四个场景。权重和数据都保存在本地磁盘。
 
-## 2. 数据与模型
+## GPU 复跑
 
-```bash
-export HF_ENDPOINT=https://hf-mirror.com   # 直连 huggingface.co 很慢
-export HF_HOME=/tmp/hf
-python - <<'PY'
-from huggingface_hub import snapshot_download
-snapshot_download("Qwen/Qwen3-VL-4B-Instruct", local_dir="/tmp/models/Qwen3-VL-4B-Instruct")
-PY
-```
-
-模型放 `/tmp/models`（本地盘）。若 `/tmp` 会被清理，请改到大容量本地挂载点。
-
-## 3. 跑实验
+以下命令按顺序执行。先查看 3 号卡的可用显存。当次运行使用一张卡并按顺序释放模型。程序要求每个输出目录为首次使用，`mktemp` 为复跑生成新目录。
 
 ```bash
+nvidia-smi -i 3 --query-gpu=index,name,memory.free,utilization.gpu --format=csv
+export CUDA_DEVICE_ORDER=PCI_BUS_ID CUDA_VISIBLE_DEVICES=3 HF_HUB_OFFLINE=1
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+RUN=$(mktemp -d "$ROOT/runs/qwen3vl-repro.XXXXXXXX")
+
+cd ~/Desktop/GeoFactorABC
+"$PY" scripts/qwen_smoke.py --scene "$DATASET/test/s1200" \
+  --model "$MODEL" --revision "$REV" --out "$RUN/smoke"
+"$PY" scripts/run_qwen_evidence.py --dataset "$DATASET" --limit 4 \
+  --model "$MODEL" --revision "$REV" --out "$RUN/abc-b"
+
 cd ~/Desktop/GeoFactorABCD
-python -m unittest discover -s tests -v
-python scripts/build_dataset.py --out /tmp/data/dataset --train 10 --val 6 --test 8
-python scripts/run_benchmark.py --dataset /tmp/data/dataset --out results/P1_server
-python scripts/qwen_smoke.py --scene /tmp/data/dataset/test/s1200 \
-       --model /tmp/models/Qwen3-VL-4B-Instruct --out results/qwen_smoke
+"$PY" scripts/run_qwen_evidence.py --dataset "$DATASET" --limit 4 --config configs/p0_abcd.json \
+  --model "$MODEL" --revision "$REV" --out "$RUN/abcd-b"
+"$PY" scripts/run_d_line.py --dataset "$DATASET" --limit 4 \
+  --model "$MODEL" --revision "$REV" --out "$RUN/abcd-d"
 ```
 
-`--model` 既可用本地路径，也可用 HF id（需网络）。
+## 只读看板
 
-## 4. 看板常驻
+lf2 上现有的 `dash_abc` 和 `dash_abcd` tmux 会话分别提供两个看板。需要从本机查看时，可在 SSH 中转发两个本地端口。
 
 ```bash
-# 不要用 nohup 脱离进程管理；用 tmux
-tmux new -d -s dash_abc "cd ~/Desktop/GeoFactorABCD && python3 REVIEW/_project_dashboard/start_dashboard.py"
-tmux new -d -s dash_abcd "cd ~/Desktop/GeoFactorABCDD && python3 REVIEW/_project_dashboard/start_dashboard.py --port 8766"
+ssh -N -L 8765:127.0.0.1:8765 -L 8766:127.0.0.1:8766 lf2
 ```
 
-或 systemd 用户单元（`deploy/systemd/geofactor-dashboard.service`）：
-
-```bash
-mkdir -p ~/.config/systemd/user
-cp deploy/systemd/geofactor-dashboard.service ~/.config/systemd/user/
-systemctl --user daemon-reload && systemctl --user enable --now geofactor-dashboard
-loginctl enable-linger $USER     # 允许未登录时运行
-```
-
-只绑定 `127.0.0.1`；如需外部访问，用 SSH 端口转发（`ssh -L 8766:127.0.0.1:8766 lf2`），
-不要监听 `0.0.0.0`，也不要把房源照片上传到任何第三方。
-
-## 5. GPU 选择
-
-服务器 8×RTX 4090（48G）常被其他任务占用，运行前看：
-
-```bash
-nvidia-smi --query-gpu=index,memory.used,memory.total --format=csv
-CUDA_VISIBLE_DEVICES=3 python scripts/qwen_smoke.py ...
-```
-
-4B bf16 推理约需 9–10 GB；LoRA 微调（r=8，640×480）约 12–14 GB。
+看板使用 loopback 地址，模型读取服务器本地合成图像。

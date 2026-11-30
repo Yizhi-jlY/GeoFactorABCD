@@ -1,6 +1,43 @@
 """D metrics: correct semantic matches, missing predictions and spurious predictions."""
 import numpy as np
-from .contract import validate
+from .contract import AXIS, validate
+
+
+def renderer_reference(raw, view_id):
+    """Convert renderer labels to the D contract using evaluation-only track IDs."""
+    source = (raw.get("gt_views") or {}).get(view_id)
+    if source is None or "coordinate_system" in source:
+        return source
+    width, height = source["size"]
+    by_world_id = {obj["id"]: obj for obj in source["objects"]}
+    associations = {obj["id"]: obj.get("gt_id", obj["id"]) for obj in raw.get("gt", [])}
+    objects = []
+    for track in raw["objects"]:
+        oid = track["id"]
+        world = by_world_id.get(associations.get(oid, oid), {})
+        points = []
+        visible_xy = {}
+        for point in world.get("points", []):
+            xy = point["xy"]
+            visible = point["visible"] and xy is not None and 0 <= xy[0] < width and 0 <= xy[1] < height
+            if visible:
+                xy = [min(xy[0], width - 1), min(xy[1], height - 1)]
+                visible_xy[point["corner"]] = xy
+            points.append({"corner": point["corner"], "xy": xy if visible else None,
+                           "visibility": "visible" if visible else "occluded", "confidence": 1.0})
+        edges = []
+        for edge in world.get("edges", []):
+            a, b = edge["corners"]
+            if edge["visible"] and a in visible_xy and b in visible_xy:
+                segment = [visible_xy[a], visible_xy[b]]
+                if np.linalg.norm(np.subtract(*segment)) >= 2:
+                    edges.append({"corners": [a, b], "axis": AXIS[a ^ b], "segment": segment,
+                                  "visibility": "visible", "confidence": 1.0})
+        objects.append({"id": oid, "points": points, "edges": edges})
+    return {"view_id": view_id, "width": width, "height": height,
+            "coordinate_system": "original_pixel_xy", "objects": objects}
+
+
 def _items(d,key):
     return {(o["id"], (a["corner"] if key=="points" else tuple(a["corners"]))):a for o in d["objects"] for a in o[key]}
 def evaluate(pred,gt,pck_px=5.):

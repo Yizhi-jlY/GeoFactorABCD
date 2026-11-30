@@ -1,10 +1,22 @@
 #!/usr/bin/env bash
-# Provision the GeoFactor-ABC environment on a Linux GPU host.
+# Provision a GeoFactor environment on a Linux GPU host.
 # Usage: bash deploy/setup_server.sh [--with-model Qwen/Qwen3-VL-4B-Instruct]
 set -euo pipefail
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VENV="${GEOFAC_VENV:-$HOME/.venvs/geofactor}"
-MODEL="${1:-}"
+if [[ -d "$HOME/local" ]]; then
+  ENV_ROOT="$HOME/local/geofactor"
+else
+  ENV_ROOT="$HOME/.venvs"
+fi
+VENV="${GEOFAC_VENV:-$ENV_ROOT/venv-$(basename "$PROJECT_DIR")}"
+case "${1:-}" in
+  --with-model)
+    MODEL="${2:?--with-model requires a model repository ID}"
+    ;;
+  *)
+    MODEL="${1:-}"
+    ;;
+esac
 
 echo "== uv =="
 if ! command -v uv >/dev/null 2>&1; then
@@ -13,7 +25,9 @@ if ! command -v uv >/dev/null 2>&1; then
 fi
 
 echo "== venv: $VENV =="
-uv venv "$VENV" --python 3.11 --clear
+if [[ ! -x "$VENV/bin/python" ]]; then
+  uv venv "$VENV" --python 3.11
+fi
 PY="$VENV/bin/python"
 uv pip install --python "$PY" --index-url https://pypi.tuna.tsinghua.edu.cn/simple \
   torch==2.6.0 torchvision==0.21.0
@@ -27,8 +41,17 @@ PY
 
 if [ -n "$MODEL" ]; then
   echo "== model: $MODEL =="
-  uv pip install --python "$PY" "huggingface_hub[cli]"
-  "$VENV/bin/huggingface-cli" download "$MODEL" --local-dir "$HOME/models/$(basename "$MODEL")" || true
+  "$PY" - "$MODEL" "${GEOFAC_MODEL_REVISION:-}" "${GEOFAC_MODEL_ROOT:-$ENV_ROOT/models}" <<'PY'
+from pathlib import Path
+import sys
+from huggingface_hub import snapshot_download
+
+model, revision, model_root = sys.argv[1:]
+name = model.rsplit("/", 1)[-1]
+if revision:
+    name += "-" + revision.replace("/", "_")
+print(snapshot_download(model, revision=revision or None, local_dir=Path(model_root) / name))
+PY
 fi
 
 cat <<MSG
