@@ -31,7 +31,7 @@
 | **MindCube** | **下载完成 + 契约接入** | `lf2:/tmp/data/public/MLL-Lab_MindCube/data.zip` 615M，`/tmp/data/mindcube/data` 已解包 658M（1117 图组）；`geofactor/data/mindcube.py`（`mindcube-1.0`）+ 5 项单测；`scripts/run_mindcube_eval.py`。21K 题/1050 tinybench，MIT |
 | VSI-Bench / ReVSI / PointArena | 排队下载中 | 体积 5.337 / 4.539 / 1.155 GiB（`results/registry_probe/hf_probe.json`）；tmux `dl_public` 队列 |
 | SpatialScore / SpatialCorpus | 排队（带宽受限） | 14.726 / 68.58 GiB；当前代理 ~0.6–1 MB/s 需数十小时，未宣称已下载 |
-| ARKitScenes 3DOD | 阻塞 | 需 Apple 条款同意；适配器已完成并单测。R3D-Bench 的 GT bbox/mesh 可作替代真实度量来源（无 RGB） |
+| **ARKitScenes 3DOD** | **真实数据已接入** | 官方脚本实测无需登录凭证；已下载 2 场景（40753679/40753686，RGB+depth+内参+位姿+3dod JSON+mesh，228M）。OBB 单位核实：`obbAligned.axesLengths`=米制 GT，`obb`=厘米预处理框（非 GT）；`docs/papers/07_arkitscenes_contract_verification.md`。`load_3dod_json` + 4 单测；真实 GT 审计 `results/S6_arkit_real/`（10 物体，chair 1.04m/table 1.25m/tv 1.37m）。样本极小仅管线验证 |
 | 3D-FRONT / 3D-FUTURE / Structured3D | 阻塞 | 需申请（表单/邮件） |
 | RefCOCO | 入口已核实 | `lichengunc/refer`（原 UNC 服务器已失效），未下载 |
 | **本地真实房源数据接入** | **只读扫描完成** | `deploy/scan_realestate.py` → `C:/Users/JLY/Desktop/房屋/realestate_scan/{scene_manifest.json,board.html,MIN_HUMAN_ANNOTATION.json}`：71 套/729 图/77 特征/22 户型图尺寸标注；严格分层 provenance，无虚构 GT，业务图片未上传/未入库 |
@@ -61,7 +61,8 @@
 |---|---|
 | 单场景端到端（合成） | 完成 |
 | **Level-V 统一基准（契约 + 数据审计 + 首个 baseline）** | **完成** |
-| Level-M 10 场景 / 50–100 场景（真实） | 阻塞：ARKitScenes / 3D-FRONT 授权 |
+| Level-M 1 场景（真实） | **完成（管线验证）** | ARKitScenes 2 场景真实 GT 审计打通；端到端待续 |
+| Level-M 10 场景 / 50–100 场景（真实） | 进行中：ARKitScenes 无需授权，按 video_id 渐进扩量；3D-FRONT 官方渠道失效 |
 | 多设置（RGB-only / +户型 / +深度 / 已知位姿） | 合成链路上已实现 4 种因子开关 |
 | Level-M 与 Level-V 分层禁止混排 | 完成（写入 `REVIEW/S4_real_data/INDEX.md`） |
 | Level-V 基准可靠性风险登记 | 完成（ReVSI 论文指出 VSI-Bench 标注漂移/帧采样失效，`docs/BASELINE_REGISTRY.md` §8.1） |
@@ -99,5 +100,5 @@
 | **正式实验矩阵与执行状态** | **完成（`docs/07_实验矩阵.md`）** |
 | 权威登记表 / 交接记录 | 完成（`docs/BASELINE_REGISTRY.md`、`docs/AI_HANDOFF.md`） |
 | GitHub 两仓 | 完成（已推送，两仓本地与 `origin/main` 一致；最新提交以 `git log -1` 为准） |
-| 两仓单测 | 完成（**ABC 57 项 / ABCD 64 项**全通过；本轮新增 r3dbench 4 项 + mindcube 5 项） |
+| 两仓单测 | 完成（**ABC 61 项 / ABCD 68 项**全通过；本轮新增 r3dbench 4 + mindcube 5 + arkit_real 4 项） |
 | **checkpoint 级恢复** | **完成**：`geofactor/checkpoint.py`（append-only jsonl + 原子 state + spec 指纹 + 崩溃半行原子压缩）、`tests/test_checkpoint.py`（5 项）、`scripts/run_benchmark.py --checkpoint-dir`；三阶段中断-恢复演示 `results/infra_checkpoint/recovery_check.json`（`rows_equal_excluding_elapsed: true`） |

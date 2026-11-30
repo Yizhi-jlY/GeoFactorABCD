@@ -1,0 +1,202 @@
+{
+  "dataset": "ARKitScenes 3DOD (real, downloaded)",
+  "level": "M",
+  "gt_source": "segments.obbAligned.axesLengths (metres, object-aligned)",
+  "obb_is_not_gt": "segments.obb.axesLengths is centimetre/pre-alignment; NOT used",
+  "gt_is_real": true,
+  "fabricated_gt": false,
+  "evaluation_only_gt_separated": true,
+  "official_reference": "apple/ARKitScenes threedod/utils/tenFpsDataLoader.py::extract_gt",
+  "n_scenes": 2,
+  "n_objects": 10,
+  "scenes": [
+    {
+      "video_id": "40753679",
+      "n_objects": 5,
+      "objects": [
+        {
+          "label": "table",
+          "size_m": [
+            0.7676446068329104,
+            1.2002718349408903,
+            1.2072017818500946
+          ]
+        },
+        {
+          "label": "tv_monitor",
+          "size_m": [
+            0.06917800294675679,
+            0.778546706267319,
+            1.3354773286061938
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.7762994333512262,
+            0.8072004221240746,
+            1.0501025200398069
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.675574961871823,
+            0.7205075697828623,
+            1.0753620005164017
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.7274585550348303,
+            0.759256228775056,
+            1.0345585984842405
+          ]
+        }
+      ]
+    },
+    {
+      "video_id": "40753686",
+      "n_objects": 5,
+      "objects": [
+        {
+          "label": "table",
+          "size_m": [
+            0.7383188631544527,
+            1.2190588891482796,
+            1.2543036099133802
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.7653438535657235,
+            0.8991795705557247,
+            1.0171720887481526
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.7257979059552122,
+            0.8052690210846057,
+            1.0392777136706184
+          ]
+        },
+        {
+          "label": "chair",
+          "size_m": [
+            0.7138114325996459,
+            0.8111354633344666,
+            1.0225314517371136
+          ]
+        },
+        {
+          "label": "tv_monitor",
+          "size_m": [
+            0.06799605542073228,
+            0.7795994957409412,
+            1.3706383950734173
+          ]
+        }
+      ]
+    }
+  ],
+  "category_size_prior_m": {
+    "chair": {
+      "n": 6,
+      "longest": {
+        "n": 6,
+        "min_m": 1.0172,
+        "median_m": 1.0393,
+        "max_m": 1.0754,
+        "mean_m": 1.0398
+      },
+      "width": {
+        "n": 6,
+        "min_m": 0.6756,
+        "median_m": 0.7275,
+        "max_m": 0.7763,
+        "mean_m": 0.7307
+      },
+      "depth": {
+        "n": 6,
+        "min_m": 0.7205,
+        "median_m": 0.8072,
+        "max_m": 0.8992,
+        "mean_m": 0.8004
+      },
+      "height": {
+        "n": 6,
+        "min_m": 1.0172,
+        "median_m": 1.0393,
+        "max_m": 1.0754,
+        "mean_m": 1.0398
+      }
+    },
+    "table": {
+      "n": 2,
+      "longest": {
+        "n": 2,
+        "min_m": 1.2072,
+        "median_m": 1.2543,
+        "max_m": 1.2543,
+        "mean_m": 1.2308
+      },
+      "width": {
+        "n": 2,
+        "min_m": 0.7383,
+        "median_m": 0.7676,
+        "max_m": 0.7676,
+        "mean_m": 0.753
+      },
+      "depth": {
+        "n": 2,
+        "min_m": 1.2003,
+        "median_m": 1.2191,
+        "max_m": 1.2191,
+        "mean_m": 1.2097
+      },
+      "height": {
+        "n": 2,
+        "min_m": 1.2072,
+        "median_m": 1.2543,
+        "max_m": 1.2543,
+        "mean_m": 1.2308
+      }
+    },
+    "tv_monitor": {
+      "n": 2,
+      "longest": {
+        "n": 2,
+        "min_m": 1.3355,
+        "median_m": 1.3706,
+        "max_m": 1.3706,
+        "mean_m": 1.3531
+      },
+      "width": {
+        "n": 2,
+        "min_m": 0.068,
+        "median_m": 0.0692,
+        "max_m": 0.0692,
+        "mean_m": 0.0686
+      },
+      "depth": {
+        "n": 2,
+        "min_m": 0.7785,
+        "median_m": 0.7796,
+        "max_m": 0.7796,
+        "mean_m": 0.7791
+      },
+      "height": {
+        "n": 2,
+        "min_m": 1.3355,
+        "median_m": 1.3706,
+        "max_m": 1.3706,
+        "mean_m": 1.3531
+      }
+    }
+  },
+  "note": "tiny n (2 scenes, ~2% annotation completeness): pipeline validation only, NOT a paper main table"
+}

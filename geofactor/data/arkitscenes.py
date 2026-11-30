@@ -1,11 +1,19 @@
-"""ARKitScenes 3DOD adapter (schema-level; no bulk download in this environment).
+"""ARKitScenes 3DOD adapter.
 
-The official 3DOD release provides per-video annotation CSVs with a label plus eight
-oriented-box corners, and a `lowres_wide.traj` camera trajectory per video. Those files
-are large and gated by Apple's licence, so this module implements the *contract* and the
-unit-tested geometry conversion, not a downloader. Point `ARKIT_ROOT` at a local copy.
+Two annotation representations are supported:
 
-Only RGB (and optional depth) may enter inference; the box corners are GT for evaluation.
+1. `*_3dod_annotation.json` (the REAL downloaded format, verified 2026-12-01 against
+   official `apple/ARKitScenes` code `threedod/benchmark_scripts/utils/tenFpsDataLoader.py::
+   extract_gt`): each object's `segments.obbAligned` gives `axesLengths` in METRES
+   (the true full-size object extent), `centroid` (world, metres) and `normalizedAxes`
+   (3x3 rotation). The official evaluator uses **obbAligned**, NOT `obb` (which is the
+   pre-alignment, centimetre-scale, different axis order box). See
+   `load_3dod_json` and `docs/papers/07_arkitscenes_contract_verification.md`.
+2. legacy per-video CSV with 8 world corners (kept for backward compatibility).
+
+Only RGB (and optional depth) may enter inference; the box corners/sizes are GT for
+evaluation and MUST NOT be used to initialise the solver (`scene_from_annotations`
+enforces this via `init_q`).
 """
 import csv
 import json
@@ -88,6 +96,57 @@ def load_trajectory(path):
             t = [float(x) for x in parts]
             out[f"{t[0]:.3f}"] = quaternion_to_pose(t[1:4], t[4:8]).tolist()
     return out
+
+
+def load_3dod_json(annotation_path):
+    """Load real 3DOD JSON -> rows compatible with q_from_world_corners + GT sizes.
+
+    Uses `segments.obbAligned` (METRES, object-aligned) exactly as the official
+    `extract_gt` does. `obb` (centimetre, pre-alignment) is NOT used for GT size.
+    Returns a list of dicts: {label, object_id, uid, size_m (sorted L<=W<=H order
+    preserved per official axis order), center_world_m, corners_world, rotmat,
+    axes_lengths_m}. Corners are built as centre +/- half-extents along the three
+    normalizedAxes columns (world coordinates), matching `compute_box_3d`.
+    """
+    with open(annotation_path, encoding="utf8") as f:
+        data = json.load(f)
+    rows = []
+    for d in data.get("data", []):
+        seg = d.get("segments") or {}
+        obb = seg.get("obbAligned")
+        if not obb:
+            continue
+        axes = np.asarray(obb["axesLengths"], dtype=float).reshape(3)      # metres
+        center = np.asarray(obb["centroid"], dtype=float).reshape(1, 3)    # world, metres
+        rot = np.asarray(obb["normalizedAxes"], dtype=float).reshape(3, 3)
+        if not (np.all(np.isfinite(axes)) and np.all(axes > 0)):
+            continue
+        # 8 corners: centre + (±L/2, ±W/2, ±H/2) @ rot  (rows = local axes)
+        ext = np.array([[1, 1, 1], [1, 1, -1], [1, -1, 1], [1, -1, -1],
+                        [-1, 1, 1], [-1, 1, -1], [-1, -1, 1], [-1, -1, -1]], float)
+        corners = center + 0.5 * ext * axes @ rot
+        rows.append({
+            "label": str(d.get("label", "unknown")),
+            "object_id": str(d.get("uid", "")),
+            "uid": str(d.get("uid", "")),
+            "size_m": sorted(axes.tolist()),
+            "axes_lengths_m": axes.tolist(),
+            "center_world_m": center.reshape(3).tolist(),
+            "corners_world": corners.tolist(),
+            "rotmat": rot.tolist(),
+        })
+    return rows
+
+
+def size_prior_from_3dod(rows):
+    """Per-category real metric size prior (longest edge, metres) from 3DOD GT."""
+    import collections
+    per = collections.defaultdict(list)
+    for r in rows:
+        per[r["label"]].append(max(r["size_m"]))
+    return {k: {"n": len(v), "median_m": float(np.median(v)),
+                "min_m": float(min(v)), "max_m": float(max(v))}
+            for k, v in sorted(per.items())}
 
 
 def scene_from_annotations(rows, video_id, K, image_dir, pose_by_frame, frame_index=None,

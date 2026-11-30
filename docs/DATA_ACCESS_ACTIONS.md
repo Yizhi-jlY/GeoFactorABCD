@@ -27,24 +27,19 @@
   严格做到预测初始化与 GT 分离。
 - **优先级**：★★★★★（Level-M 真实度量唯一最直接的入口）。
 
-## 2. ARKitScenes 3DOD —— 真实 RGB-D + 家具 3D  oriented box
+## 2. ARKitScenes 3DOD —— ✅ 已解决，无需你操作
 
-**为什么要它**：用户点名的 Level-M 真实三维度量主数据源；家具标注是人工 3D 有向框（米），
-适合做每家具长宽高误差/覆盖率/失败案例。
+**更新（2026-12-01）**：本地实测官方 `download_data.py` **无需登录凭证**即可下载。
+已自动下载 2 个真实场景（`40753679`/`40753686`，RGB+depth+内参+位姿+3dod JSON+mesh，228 MB），
+并完成真实 GT 尺寸审计（`results/S6_arkit_real/`，见 `docs/papers/07_arkitscenes_contract_verification.md`）。
+**此项从"需授权"清单移除**，我会按 1→10→50–100 场景继续自动扩展。
 
-- **官方入口**：https://github.com/apple/ARKitScenes → 数据文档
-  https://github.com/apple/ARKitScenes/blob/main/DATA.md ；许可见仓库 LICENSE，
-  许可咨询 `ARKitScenes-license@group.apple.com`。
-- **你要做**：按 DATA.md 接受数据条款后，用仓库里的 `download_data.py`（一般无需额外个人 CDN JSON，
-  但需遵守 Apple 条款）。**注意**：完整 `3dod` 子集 623.4 GB；脚本支持按单个 `video_id` 下载，
-  因此不需要全量。
-- **预期文件**：`Training/`、`Validation/` 下每个 scan 有低分辨率 RGB（.png）、
-  深度（.png，毫米）、物体标注（.json，含 3D 有向框）、相机内参（.pincam）、位姿（.traj）。
-  场景列表在 `threedod/3dod_train_val_splits.csv`。
-- **拿到后我做**：按 1→10→50–100 个独立 `video_id` 渐进下载并接入；跑
-  Qwen 直接尺寸 + A/AB/ABC/ABCD + 外部几何 baseline；产出逐家具长宽高/厘米误差/相对误差/覆盖率/失败案例，
-  以及原图+预测分割+关键点+3D 框+户型约束可视化。
-- **优先级**：★★★★★。
+- 官方入口（备查）：https://github.com/apple/ARKitScenes（`download_data.py 3dod --video_id <id>`）；
+  完整 3dod 623.4 GB，按 video_id 渐进，无需全量。
+- 预期文件：`{video_id}_frames/{lowres_wide, lowres_depth, lowres_wide_intrinsics}` +
+  `{video_id}.traj` + `{video_id}_3dod_annotation.json` + `{video_id}_3dod_mesh.ply`。
+- 后续我做：Qwen 直预测 + A/AB/ABC/ABCD 端到端 + 外部几何 baseline；逐家具长宽高/厘米误差/
+  覆盖率/失败案例；原图+预测分割+关键点+3D 框+户型约束可视化。GT 严格不用于预测初始化。
 
 ## 3. 3D-FRONT / 3D-FUTURE —— 户型布局与家具尺寸
 
