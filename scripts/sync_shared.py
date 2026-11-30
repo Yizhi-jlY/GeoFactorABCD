@@ -1,0 +1,59 @@
+"""Keep the code shared with GeoFactorABC in sync.
+
+GeoFactorABCD is a superset of the ABC core: the four modules below must stay byte-identical
+so that a result produced in one repo can be reproduced in the other. D-specific files
+(`geofactor/sketch/*`) and `docs/10..13` are never touched.
+
+Usage:  python scripts/sync_shared.py --abc ../GeoFactorABC [--check]
+"""
+import argparse
+import filecmp
+import shutil
+import sys
+from pathlib import Path
+
+SHARED = [
+    "geofactor/geometry.py", "geofactor/problem.py", "geofactor/solve.py", "geofactor/evidence.py",
+    "geofactor/feedback.py", "geofactor/evaluate.py", "geofactor/run.py", "geofactor/assemble.py",
+    "geofactor/render.py", "geofactor/world.py", "geofactor/plan.py", "geofactor/perception.py",
+    "geofactor/silhouette.py", "geofactor/associate.py", "geofactor/compile_factors.py",
+    "geofactor/scene_builder.py", "geofactor/calibrate.py", "geofactor/reward.py", "geofactor/overlay.py",
+    "geofactor/benchmark/eval.py", "geofactor/benchmark/baselines.py",
+    "geofactor/providers/qwen.py", "geofactor/providers/plan_reader.py",
+    "geofactor/providers/sam.py", "geofactor/providers/lines.py", "geofactor/providers/cloud.py",
+    "geofactor/data/arkitscenes.py",
+    "scripts/build_dataset.py", "scripts/run_benchmark.py", "scripts/run_qwen_evidence.py",
+    "scripts/build_sft_data.py", "scripts/train_qwen_sft.py", "scripts/qwen_smoke.py",
+]
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--abc", default="../GeoFactorABC")
+    ap.add_argument("--check", action="store_true")
+    a = ap.parse_args()
+    src_root = Path(a.abc).resolve()
+    here = Path(__file__).resolve().parents[1]
+    drift = []
+    for rel in SHARED:
+        s, d = src_root / rel, here / rel
+        if not s.exists():
+            drift.append((rel, "missing in ABC"))
+            continue
+        if d.exists() and filecmp.cmp(s, d, shallow=False):
+            continue
+        drift.append((rel, "differs"))
+        if not a.check:
+            d.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(s, d)
+    for rel, why in drift:
+        print(f"{rel}: {why}" + ("" if a.check else " -> synced"))
+    if a.check and drift:
+        print(f"{len(drift)} file(s) out of sync", file=sys.stderr)
+        return 1
+    print("shared modules identical" if not drift else f"synced {len(drift)} file(s)")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

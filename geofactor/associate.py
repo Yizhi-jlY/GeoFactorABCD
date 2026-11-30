@@ -70,12 +70,12 @@ def inject_swap(tracks, rng, n_swaps=1):
         return []
     swaps = []
     for _ in range(n_swaps):
-        a, b = rng.choice(len(tracks), 2, replace=False)
+        a, b = (int(v) for v in rng.choice(len(tracks), 2, replace=False))
         shared = [v for v in tracks[a]["members"] if v in tracks[b]["members"]]
         if shared:
             v = shared[0]
             tracks[a]["members"][v], tracks[b]["members"][v] = tracks[b]["members"][v], tracks[a]["members"][v]
-            swaps.append({"view": v, "a": a, "b": b})
+            swaps.append({"view": str(v), "a": int(a), "b": int(b)})
     return swaps
 
 

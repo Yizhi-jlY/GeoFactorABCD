@@ -23,9 +23,13 @@ def repair(p,x,ids,guard,cfg,proposer=None,initial_choices=None):
             c={**choices,i:alt}
             out=fit(p,ids,cfg,x,c); xx=out.x
             a=loss(p,xx,ids,cfg,c); b=loss(p,xx,guard,cfg)
-            accept=a<base_train-cfg["accept_eps"] and b<base_guard-cfg["accept_eps"]
+            # trust region: never accept a repair that triples an object's size estimate
+            jump=float(np.max(np.abs(xx[p.target]-x[p.target]))) if len(p.target) else 0.0
+            accept=(a<base_train-cfg["accept_eps"] and b<base_guard-cfg["accept_eps"]
+                    and jump<cfg.get("max_log_size_jump",1.1))
             history.append({"round":t,"factor":i,"alternative":k,"train_before":base_train,
-                            "guard_before":base_guard,"train_after":a,"guard_after":b,"accepted":bool(accept)})
+                            "guard_before":base_guard,"train_after":a,"guard_after":b,
+                            "max_log_size_jump":jump,"accepted":bool(accept)})
             if accept:
                 found=(xx,c); break
         if found is None: break
