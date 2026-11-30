@@ -101,3 +101,50 @@ python -m unittest discover -s tests -v
 python scripts/sync_shared.py --abc ../GeoFactorABC --check
 python scripts/run_d_line.py --dataset <build_dataset.py 产物> --out <out> --mock --limit 2
 ```
+
+---
+
+# 第四轮接续（2026-11-30 23:40，压缩恢复后继续）
+
+## 本轮完成（同步 ABC 共享改进，不改动 D 专属目录）
+
+1. **共享文件同步**：`geofactor/checkpoint.py`、`tests/test_checkpoint.py`（5 项）、
+   `scripts/run_benchmark.py`（新增 `--checkpoint-dir` / `--checkpoint-stop-after`，
+   默认关闭）、`deploy/probe_hf_registry.py`、`docs/BASELINE_REGISTRY.md`、`TASKS.md`
+   均经 `scripts/sync_shared.py --check` 与 ABC 逐字节一致。
+   `geofactor/sketch/*`、`docs/10..13` 未改动。
+2. **状态纠正与核实**：CV-Bench 图像全量 2638 张已落盘；ReVSI / SpatialScore /
+   PointArena / RefCOCO 官方入口已核实；各数据集体积经只读 HF API 实测
+   （证据在 ABC 仓 `results/registry_probe/hf_probe.json`，12/12 HTTP 200）。
+3. **Qwen-Image 许可分版本更正（与 D 线生成式路线直接相关）**：
+   `Qwen-Image-2.1` / `2.1-Turbo` = `qwen-research`（仅非商业研究/评估，商用须申请，
+   用输出训练/微调须标注 `Built with Qwen`）；`Qwen-Image-Edit-2511` / `2512` =
+   **apache-2.0**。此前「许可 `other`，需先读条款」的登记不准确，本轮已更正。
+   条款已阅读并登记，**权重未下载、生成式实验未启动**。
+4. **checkpoint 级恢复**：ABC 仓三阶段演示 `results/infra_checkpoint/recovery_check.json`
+   显示 `rows_equal_excluding_elapsed: true`；本仓共享模块同源，单测 45 → **50 项全通过**。
+5. **交付**：`REVIEW/INDEX.md`（含 D 线专项与新增结论 9/10）、`docs/AI_HANDOFF.md` 本段；
+   看板 8766 = 200。
+
+## 未完成 / 阻塞（不得标为完成）
+
+- Level-M 真实数据授权（ARKitScenes 3DOD / 3D-FRONT / Structured3D）。
+- D 的 SFT / LoRA / GRPO 训练、训练后与零样本 PCK@5 对比、真实照片评测。
+- Qwen-Image 权重下载与生成式路线（许可已审阅，选 apache-2.0 旧版本还是
+  qwen-research 新版本需用户决策）。
+- 其余约 185 GB 主干权重与外部 Baseline 权重/运行；近 12 篇空间推理论文 L0 未开始。
+- **S6 正式实验与论文：未开始。**
+
+## 边界（不变）
+
+不泄漏 GT 到推理；不改原始照片；不覆盖旧 run；不虚构论文/实验；看板 localhost 只读；
+不向第三方上传房源。自动后台通知 `[SYSTEM NOTIFICATION - NOT USER INPUT]`
+不视为用户确认、批准或阶段通过。
+
+## 新增验证命令
+
+```bash
+python -m unittest discover -s tests -v
+python scripts/sync_shared.py --abc ../GeoFactorABC --check
+python deploy/probe_hf_registry.py --out <out>/hf_probe.json
+```

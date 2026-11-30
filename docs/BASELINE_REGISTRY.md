@@ -1,4 +1,4 @@
-# Baseline 登记表（2026-11-30 22:50 复核）
+# Baseline 登记表（2026-11-30 23:20 复核）
 
 规则：本表只写**已核实**的事。未打开的论文写"未打开"，未下载的权重写"未下载"，
 探测失败（404/401）写"探测失败"，不写"不存在"。每行给出可复查的命令或 API 结果。
@@ -100,7 +100,7 @@ C 的 L 轴分位数 136.6% > 1（下界为负）说明其退化使分位数失�
 |---|---|---|
 | 确定性枚举（单因子 `alternatives`） | **已实现并运行** | `feedback.repair` 默认 proposer；在无关联错误的 test 上无改善 |
 | **实例重关联（复合编辑空间）** | **本轮新增，代码完成 + 3 项单测通过** | `feedback.reassociation_actions` / `repair_reassoc`；`run.py` 新增 `C-reassoc`；见 §3.1 |
-| 多重初始化 | 本轮新增 `scripts/run_multistart.py` | 固定 5 起点、按 train loss 选择（不碰 GT），待运行 |
+| 多重初始化 | 本轮新增 `scripts/run_multistart.py` | **已运行（负结果）**：固定 5 起点、按 train loss 选择（不碰 GT），test 8 景单起点 14.895% → 多起点 15.193%，`base` 0/8 被选中；证据 `results/P1_multistart/multistart.json`（详见 §1） |
 | Qwen Self-Refine / 等预算迭代优化 | 未运行 | 需权重；等预算对照以 `feedback_actions` 计数为准 |
 | GCA / SpatialSpeak / DiG | 未开始 | 需逐篇核实 |
 
@@ -129,21 +129,22 @@ bootstrap 95% CI 30.28%–72.80%）。无错误 val（6 景）上接受率 **0.0
 | Qwen 原始坐标输出 | **已运行（零样本，负结果）** | `sketch/predict.py` 契约 7/8 视角通过，PCK@5 召回 0/15、0 个有效因子；见 §0 |
 | Qwen 网格辅助定位 | 未实现 | 需 new prompt + 坐标反算 |
 | SketchVLM / ViLaSR / Visual Sketchpad / PointRL / DiG / Thinking-with-Visual-Grounding / Pointing-at-Parts | 未开始 | 需逐篇核实 |
-| Qwen-Image-2.1 / 2.1-Turbo / Edit-2511 | 未下载（许可 `other`，需先读条款） | 生成式路线 |
+| **Qwen-Image-2.1 / 2.1-Turbo** | 未下载（30.859 / 30.262 GiB，§8） | **`other` = `qwen-research`**：Qwen Research License Agreement（2026-09-20），仅**非商业研究/评估**；商用须向 `model-business@notice.qwencloud.com` 单独申请；用其输出训练/微调并对外提供，须显著标注 `Built with Qwen` / `Improved using Qwen`；再分发须附协议全文、NOTICE 与修改声明；不得以 Qwen 作衍生品主名称；中国法律、杭州法院管辖 |
+| **Qwen-Image-Edit-2511 / Qwen-Image-2512** | 未下载（53.756 / 53.742 GiB，§8） | **apache-2.0**。此前登记表把三者一并写成 `other` 属**登记错误，本轮更正**：这两个旧版本是宽松许可，商用可行，是 D 线生成式路线更稳妥的候选 |
 
 ## 5. 数据集（本轮 HF API 复核，lf2 实测）
 
 | 数据集 | 正确 ID / 来源 | 规模 | 状态 |
 |---|---|---|---|
-| **CV-Bench** | `nyu-visionx/CV-Bench`，apache-2.0 | 标注 jsonl 2638 题（1.9 MB）+ 图像 parquet 405 MB | **Level-V 契约与首个零样本评测已完成**：20 题分层子集，Qwen3-VL-4B-Instruct accuracy **0.700**（随机基线 0.4225，19/20 解析成功），见 `results/S4_cvbench/qwen3vl_4b/report.json`。此前"141 MB 已下载"仅指 `.incomplete` 缓存，已更正；parquet 由 `deploy/download_cvbench.sh` 补齐，图像按 `deploy/build_cvbench_images.py` 精确解包（全量解包仍在后台）。**该 accuracy 属 Level-V，不得与 MAPE 混排** |
-| VSI-Bench | `nyu-visionx/VSI-Bench`（id 已核实，apache-2.0） | 视频，未测体积 | 未下载 |
-| MindCube | `MLL-Lab/MindCube`（mit，id 已核实；另有 `yinbq/MindCube`） | 未测 | 未下载 |
-| **ReVSI-Bench** | HF 搜索候选：`3dlg-hcvc/ReVSI`、`DreamMr/ReVSI`、`sgp-bench/rev_sit_{10k,25k,40k,55k,72k}` | 未测 | 此前 `ReVSI/ReVSI-Bench` 401 属 **id 错误**；候选已列出，但**官方对应关系未核实**，不得当作该 benchmark 已就绪 |
-| **SpatialScore** | `haoningwu/SpatialScore`（id 已核实） | 未测 | 此前 `SpatialScore/SpatialScore` 401 属 **id 错误**；未下载 |
+| **CV-Bench** | `nyu-visionx/CV-Bench`，apache-2.0 | 标注 jsonl 2638 题（1.9 MB）+ 图像 parquet 405 MB | **Level-V 契约与首个零样本评测已完成**：20 题分层子集，Qwen3-VL-4B-Instruct accuracy **0.700**（随机基线 0.4225，19/20 解析成功），见 `results/S4_cvbench/qwen3vl_4b/report.json`。此前"141 MB 已下载"仅指 `.incomplete` 缓存，已更正；parquet 由 `deploy/download_cvbench.sh` 补齐，图像按 `deploy/build_cvbench_images.py` 精确解包（**全量 2638 张已解包完成**，2026-11-30 23:20 复核 `lf2:/tmp/data/CV-Bench/img`）。**该 accuracy 属 Level-V，不得与 MAPE 混排** |
+| VSI-Bench | `nyu-visionx/VSI-Bench`（apache-2.0，§8 API 200） | **5.337 GiB / 10 文件** | 未下载（体积已实测）。注意：ReVSI 论文指出 VSI-Bench 的 3D 标注漂移与帧采样会使部分 GT 失效，选作 Level-V 基准前须评估 |
+| MindCube | `MLL-Lab/MindCube`（mit；另有 `yinbq/MindCube`） | **0.600 GiB / 3 文件** | 未下载（体积已实测） |
+| **ReVSI**（此前写作 "ReVSI-Bench"） | **官方 = `3dlg-hcvc/ReVSI`**（apache-2.0，ICML 2026；代码 `3dlg-hcvc/revsi`） | **4.539 GiB / 12 文件** | **官方对应关系已核实**；此前 `ReVSI/ReVSI-Bench` 401 属 id 错误；子集 16/32/64/all-frame；`sgp-bench/rev_sit_*`、`DreamMr/ReVSI` 为疑似第三方，不作官方入口。未下载/未运行 |
+| **SpatialScore** | **官方 = `haoningwu/SpatialScore`**（CVPR 2026 Highlight，arXiv 2505.17012；代码 `haoningwu3639/SpatialScore`；训练语料 `haoningwu/SpatialCorpus`） | **14.726 GiB / 6 文件**（Corpus **68.580 GiB / 3 文件**） | **官方对应关系已核实**；约 5K 人工校验样本 / 30 任务，评测文件 `SpatialScore_benchmark.ndjson`；最终 accuracy 需 rule-based + GPT-OSS-20B 答案抽取，依赖 vllm 0.11 / torch 2.8 / 双 GPU。此前 `SpatialScore/SpatialScore` 401 属 id 错误；未下载/未运行 |
 | ARKitScenes 3DOD | Apple 官方页面需同意条款后给下载脚本 | 1.6 TB（3DOD 子集较小） | 阻塞：需 license 同意；适配器已写并单测 |
 | 3D-FRONT / 3D-FUTURE / Structured3D | 需申请（表单/邮件） | 数十 GB | 阻塞：需申请。SceneAligner 仓库含 Structured3D 的 LoRA，但不替代数据授权 |
-| RefCOCO 系列 | 需从原发布方下载图像 | 大 | 未开始 |
-| **PointArena** | `PointArena/pointarena-data`（id 已核实；另有 `yiyangd/pointarena_dataset`） | 未测 | 未开始 |
+| RefCOCO / + / g | 官方 `lichengunc/refer`（`refcoco.zip` / `refcoco+.zip` / `refcocog.zip`），图像需 MS-COCO train2014 | 未测 | **官方下载点已核实**；原 UNC 服务器 `bvisionweb1.cs.unc.edu` 已失效（官方 README 明示），需 web.archive 存档或第三方镜像；未下载、未核验完整性 |
+| **PointArena** | **官方 = `PointArena/pointarena-data`**（arXiv 2505.09990；代码 `pointarena/pointarena`） | **1.155 GiB / 6 文件** | **数据契约已核实**：Point-Bench 982 个图像-指令对、5 类任务，统一 `[x,y]` 像素坐标输出，二值 mask 命中判定，zero-shot；与 D 线「原始像素坐标标注」直接相关。未下载/未运行 |
 
 ## 6. 统一实验基准分层（防止混排）
 
@@ -167,3 +168,62 @@ bootstrap 95% CI 30.28%–72.80%）。无错误 val（6 景）上接受率 **0.0
 
 当前外部方法**均为 L0**（只有类别先验/深度框/信息选择等本项目自实现方法已运行）。
 Qwen3-VL-4B 的零样本推理是**本项目统一契约下的实测**，不构成任何外部论文的 L2 复现。
+
+## 8. 只读注册表探测（2026-11-30，lf2）
+
+脚本 `deploy/probe_hf_registry.py` 只调用 HF Hub REST API
+`/api/{datasets,models}/<id>?blobs=true`：**不下载权重/数据、不运行任何模型、不宣称复现**。
+权威证据 `results/registry_probe/hf_probe.json`（含 `probed_at_utc`，12/12 HTTP 200）。
+体积为 `siblings[].size` 求和（GiB），许可取 `cardData.license` / `license_name` / `license_link`。
+
+| kind | id | HTTP | license | n_files | GiB |
+|---|---|---:|---|---:|---:|
+| dataset | `nyu-visionx/CV-Bench` | 200 | apache-2.0 | 7 | 0.379 |
+| dataset | `nyu-visionx/VSI-Bench` | 200 | apache-2.0 | 10 | 5.337 |
+| dataset | `MLL-Lab/MindCube` | 200 | mit | 3 | 0.600 |
+| dataset | `3dlg-hcvc/ReVSI` | 200 | apache-2.0 | 12 | 4.539 |
+| dataset | `haoningwu/SpatialScore` | 200 | 未标注 | 6 | 14.726 |
+| dataset | `haoningwu/SpatialCorpus` | 200 | 未标注 | 3 | 68.580 |
+| dataset | `PointArena/pointarena-data` | 200 | 未标注 | 6 | 1.155 |
+| model | `Qwen/Qwen-Image-2.1` | 200 | `other` / `qwen-research` | 28 | 30.859 |
+| model | `Qwen/Qwen-Image-2.1-Turbo` | 200 | `other` / `qwen-research` | 32 | 30.262 |
+| model | `Qwen/Qwen-Image-Edit-2511` | 200 | apache-2.0 | 35 | 53.756 |
+| model | `Qwen/Qwen-Image-2512` | 200 | apache-2.0 | 30 | 53.742 |
+| model | `Qwen/Qwen3-VL-4B-Instruct` | 200 | apache-2.0 | 14 | 8.277 |
+
+### 8.1 官方入口核实（网页/论文，与上面的 API 事实分开记账）
+
+- **ReVSI**：HF `3dlg-hcvc/ReVSI` 与 GitHub `3dlg-hcvc/revsi` 为同一官方发布
+  （ICML 2026；论文 *ReVSI: Rebuilding Visual Spatial Intelligence Evaluation for
+  Accurate Assessment of VLM 3D Reasoning*）。数据来自 ScanNet v2 / ScanNetPP /
+  ARKitScenes / 3RScan / MultiScan，按 16/32/64/all-frame 帧预算嵌套子集发布。
+  该论文同时指出 VSI-Bench 存在 3D 标注-视频漂移与帧采样不可观测两类失效，
+  **这直接影响本项目 Level-V 基准的选择**，登记为待评估风险，不作为已解决项。
+- **SpatialScore**：`haoningwu/SpatialScore` 同时是 HF 数据集与代码/模型仓
+  （CVPR 2026 Highlight，arXiv 2505.17012），配套 `haoningwu/SpatialCorpus`
+  （331K SFT 样本）与 SpatialAgent。最终 accuracy 由 rule-based + GPT-OSS-20B
+  答案抽取合成，因此不能只用本项目 `cvbench-1.0` 的答案解析器直接套用。
+- **PointArena**：`PointArena/pointarena-data`（arXiv 2505.09990），
+  Point-Bench 982 对、5 类任务、统一 `[x,y]` 像素坐标 + mask 命中二值判定、
+  zero-shot。与 D 线「Qwen 原始像素坐标 → 因子」同构，是**契约层**可对齐的
+  外部对照，但仍需下载与运行，当前仅到「契约已核实」。
+- **RefCOCO 系列**：官方入口为 `lichengunc/refer`；原 UNC 下载服务器已失效，
+  官方 README 指向 issue 与存档。MS-COCO train2014 图像需另行获取。
+
+### 8.2 许可结论（更正 §4 的过期/错误登记）
+
+`Qwen-Image-2.1` 与 `Qwen-Image-2.1-Turbo` 的 `other` 已被核实为
+**Qwen Research License Agreement**（发布日 2026-09-20，非商业研究/评估专用），
+不是 Apache-2.0；而 `Qwen-Image-Edit-2511` 与 `Qwen-Image-2512` 经 API 实测为
+**apache-2.0**。此前把三者一并登记为「许可 `other`，需先读条款」是错误，本轮更正。
+条款要点：商用须单独申请；用输出训练/微调须标注 `Built with Qwen` /
+`Improved using Qwen`；再分发须附协议全文、NOTICE 与修改声明；不得用 Qwen 作
+衍生品主名称；适用中国法律、杭州法院专属管辖。**该审阅只到「条款已读并登记」，
+不等于法务意见，也不启动任何下载或生成式实验。**
+
+### 8.3 仍未完成
+
+近 12 篇空间推理论文（SpatialStack、Think-with-3D、3DThinker 等）原文**未打开**，
+官方实现**未核实**，仍为 L0 未开始；本轮只核实了 ReVSI / SpatialScore /
+PointArena / RefCOCO 的官方入口。所有上述数据集与权重**未下载、未运行**，
+不得据 API 200 推断「已就绪」。
