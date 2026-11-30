@@ -88,6 +88,6 @@
 | **REVIEW/INDEX.md 唯一入口** | **完成（两仓）** |
 | **正式实验矩阵与执行状态** | **完成（`docs/07_实验矩阵.md`）** |
 | 权威登记表 / 交接记录 | 完成（`docs/BASELINE_REGISTRY.md`、`docs/AI_HANDOFF.md`） |
-| GitHub 两仓 | 完成（已推送，ABC `8cd61c0` / ABCD `58717b4`，本地与 `origin/main` 一致） |
+| GitHub 两仓 | 完成（已推送，两仓本地与 `origin/main` 一致；最新提交以 `git log -1` 为准） |
 | 两仓单测 | 完成（**ABC 43 项 / ABCD 50 项**全通过，本轮新增 checkpoint 5 项） |
 | **checkpoint 级恢复** | **完成**：`geofactor/checkpoint.py`（append-only jsonl + 原子 state + spec 指纹 + 崩溃半行原子压缩）、`tests/test_checkpoint.py`（5 项）、`scripts/run_benchmark.py --checkpoint-dir`；三阶段中断-恢复演示 `results/infra_checkpoint/recovery_check.json`（`rows_equal_excluding_elapsed: true`） |

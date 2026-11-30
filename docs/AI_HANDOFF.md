@@ -125,6 +125,10 @@ python scripts/run_d_line.py --dataset <build_dataset.py 产物> --out <out> --m
    显示 `rows_equal_excluding_elapsed: true`；本仓共享模块同源，单测 45 → **50 项全通过**。
 5. **交付**：`REVIEW/INDEX.md`（含 D 线专项与新增结论 9/10）、`docs/AI_HANDOFF.md` 本段；
    看板 8766 = 200。
+6. **推送通道**：本地 GitHub 代理 502，本轮改由 lf2（gh 已认证）以 `git bundle`
+   增量方式推送两仓，`git ls-remote` 已验证；细节见 ABC 仓 `docs/AI_HANDOFF.md`
+   第四轮第 6 条。两仓经 tar+scp 同步到 `~/Desktop/GeoFactorABC|ABCD`，
+   新文件已复核存在，看板 8765/8766 = 200。
 
 ## 未完成 / 阻塞（不得标为完成）
 
