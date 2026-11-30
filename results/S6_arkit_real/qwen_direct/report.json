@@ -1,0 +1,1583 @@
+{
+  "meta": {
+    "level": "M",
+    "benchmark": "ARKitScenes 3DOD (real)",
+    "gt_source": "segments.obbAligned.axesLengths (metres)",
+    "input": "RGB frames + category names ONLY; NO GT box/size/depth/pose/mesh",
+    "frame_selection": "deterministic evenly-spaced 3 frames (GT-independent)",
+    "ambiguity": "one prediction per (scene,category); GT=per-axis median of that category",
+    "n_scenes": 10,
+    "model": "/home/jlyao/local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17",
+    "elapsed_s": 126.5
+  },
+  "score": {
+    "level": "M",
+    "has_metric_size_gt_m": true,
+    "gt_is_real": true,
+    "n_predictions": 59,
+    "n_parsed": 51,
+    "n_failed": 8,
+    "mape": 0.3618,
+    "within_10pct": 0.0392,
+    "coverage_within_20pct": 0.0784,
+    "note": "tiny n; Level-M MAPE, not comparable with Level-V accuracy"
+  },
+  "records": [
+    {
+      "video_id": "40753679",
+      "category": "chair",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.7274585550348303,
+        0.759256228775056,
+        1.0501025200398069
+      ],
+      "pred_size_m": [
+        0.64,
+        0.95,
+        1.0
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        8.75,
+        19.07,
+        5.01
+      ],
+      "relative_errors": [
+        0.1202,
+        0.2512,
+        0.0477
+      ],
+      "mape": 0.1397,
+      "covered": false
+    },
+    {
+      "video_id": "40753679",
+      "category": "table",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.7676446068329104,
+        1.2002718349408903,
+        1.2072017818500946
+      ],
+      "pred_size_m": [
+        0.7,
+        1.2,
+        1.5
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        6.76,
+        0.03,
+        29.28
+      ],
+      "relative_errors": [
+        0.0881,
+        0.0002,
+        0.2425
+      ],
+      "mape": 0.1103,
+      "covered": false
+    },
+    {
+      "video_id": "40753679",
+      "category": "tv_monitor",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.06917800294675679,
+        0.778546706267319,
+        1.3354773286061938
+      ],
+      "pred_size_m": [
+        0.07,
+        0.95,
+        1.2
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        0.08,
+        17.15,
+        13.55
+      ],
+      "relative_errors": [
+        0.0119,
+        0.2202,
+        0.1014
+      ],
+      "mape": 0.1112,
+      "covered": false
+    },
+    {
+      "video_id": "40753686",
+      "category": "chair",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.7257979059552122,
+        0.8111354633344666,
+        1.0225314517371136
+      ],
+      "pred_size_m": [
+        0.57,
+        0.71,
+        0.91
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.58,
+        10.11,
+        11.25
+      ],
+      "relative_errors": [
+        0.2147,
+        0.1247,
+        0.1101
+      ],
+      "mape": 0.1498,
+      "covered": false
+    },
+    {
+      "video_id": "40753686",
+      "category": "table",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.7383188631544527,
+        1.2190588891482796,
+        1.2543036099133802
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40753686",
+      "category": "tv_monitor",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.06799605542073228,
+        0.7795994957409412,
+        1.3706383950734173
+      ],
+      "pred_size_m": [
+        0.07,
+        0.61,
+        0.91
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        0.2,
+        16.96,
+        46.06
+      ],
+      "relative_errors": [
+        0.0295,
+        0.2175,
+        0.3361
+      ],
+      "mape": 0.1944,
+      "covered": false
+    },
+    {
+      "video_id": "40776203",
+      "category": "cabinet",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.40149164129384335,
+        0.6614475760121141,
+        0.8296035167157036
+      ],
+      "pred_size_m": [
+        0.41,
+        0.62,
+        0.71
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        0.85,
+        4.14,
+        11.96
+      ],
+      "relative_errors": [
+        0.0212,
+        0.0627,
+        0.1442
+      ],
+      "mape": 0.076,
+      "covered": true
+    },
+    {
+      "video_id": "40776203",
+      "category": "chair",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.5780748051917732,
+        0.6414290711922477,
+        0.9533249765183005
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776203",
+      "category": "shelf",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.3824438905057121,
+        0.45686576292218206,
+        1.2311016588509798
+      ],
+      "pred_size_m": [
+        0.21,
+        0.35,
+        1.27
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        17.24,
+        10.69,
+        3.89
+      ],
+      "relative_errors": [
+        0.4509,
+        0.2339,
+        0.0316
+      ],
+      "mape": 0.2388,
+      "covered": false
+    },
+    {
+      "video_id": "40776203",
+      "category": "table",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.5795544891231567,
+        0.7487925592246718,
+        0.9544487560275269
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776203",
+      "category": "tv_monitor",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.041394275672540816,
+        0.4683849203681602,
+        0.5564235731205592
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776203",
+      "category": "washer",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.7306835607870371,
+        0.8835653819222642,
+        1.298017745472113
+      ],
+      "pred_size_m": [
+        0.61,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        12.07,
+        23.36,
+        44.8
+      ],
+      "relative_errors": [
+        0.1652,
+        0.2643,
+        0.3452
+      ],
+      "mape": 0.2582,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "cabinet",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.3517624373199509,
+        0.5095506175583561,
+        0.7968221218869137
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "chair",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.6369320677208582,
+        0.7340000408077855,
+        0.9770052370692673
+      ],
+      "pred_size_m": [
+        0.77,
+        0.83,
+        0.83
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        13.31,
+        9.6,
+        14.7
+      ],
+      "relative_errors": [
+        0.2089,
+        0.1308,
+        0.1505
+      ],
+      "mape": 0.1634,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "shelf",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.42784283537858975,
+        0.6708049036584021,
+        1.3245332495388387
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "table",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.6129155937228149,
+        0.7678493089962832,
+        0.9830370602502965
+      ],
+      "pred_size_m": [
+        0.77,
+        0.83,
+        0.83
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.71,
+        6.22,
+        15.3
+      ],
+      "relative_errors": [
+        0.2563,
+        0.0809,
+        0.1557
+      ],
+      "mape": 0.1643,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "tv_monitor",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.03920026484853057,
+        0.4659586314526433,
+        0.513764603427996
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40776204",
+      "category": "washer",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.6559914983839068,
+        0.7618852227165083,
+        1.347491781085249
+      ],
+      "pred_size_m": null,
+      "error": null,
+      "axis_abs_error_cm": null,
+      "relative_errors": null,
+      "mape": null,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "cabinet",
+      "n_objects_gt": 15,
+      "gt_size_m": [
+        0.4234646209037189,
+        0.7221278779002697,
+        0.9520316667182113
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.84
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        18.65,
+        18.79,
+        88.8
+      ],
+      "relative_errors": [
+        0.4405,
+        0.2602,
+        0.9327
+      ],
+      "mape": 0.5445,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "chair",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.4250692140526371,
+        0.4644362684524391,
+        0.840456073625742
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        2.49,
+        1.44,
+        39.05
+      ],
+      "relative_errors": [
+        0.0587,
+        0.0311,
+        0.4646
+      ],
+      "mape": 0.1848,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "dishwasher",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.605292406883713,
+        0.6306213383834957,
+        0.8952619368913008
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.53,
+        18.06,
+        44.53
+      ],
+      "relative_errors": [
+        0.2566,
+        0.2864,
+        0.4974
+      ],
+      "mape": 0.3468,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "fireplace",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.19228976099811781,
+        1.091811896983677,
+        1.9587055029680653
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        25.77,
+        64.18,
+        150.87
+      ],
+      "relative_errors": [
+        1.3402,
+        0.5878,
+        0.7703
+      ],
+      "mape": 0.8994,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "oven",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.6928874848742221,
+        0.7233772009907233,
+        0.7820643775674126
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        24.29,
+        27.34,
+        33.21
+      ],
+      "relative_errors": [
+        0.3505,
+        0.3779,
+        0.4246
+      ],
+      "mape": 0.3844,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "refrigerator",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.8609226981600806,
+        0.902119151484793,
+        1.7907223693295187
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        41.09,
+        45.21,
+        134.07
+      ],
+      "relative_errors": [
+        0.4773,
+        0.5012,
+        0.7487
+      ],
+      "mape": 0.5757,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "shelf",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.4522610372375073,
+        0.7844740811631739,
+        1.8411218772172486
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.84
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.77,
+        12.55,
+        0.11
+      ],
+      "relative_errors": [
+        0.3488,
+        0.16,
+        0.0006
+      ],
+      "mape": 0.1698,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "sink",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.14173592763061194,
+        0.4278678635713804,
+        0.5641235793082227
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        30.83,
+        2.21,
+        11.41
+      ],
+      "relative_errors": [
+        2.1749,
+        0.0517,
+        0.2023
+      ],
+      "mape": 0.8096,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "stool",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.2788710182015424,
+        0.3669465387936798,
+        0.5395702651027048
+      ],
+      "pred_size_m": [
+        0.32,
+        0.32,
+        0.32
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        4.11,
+        4.69,
+        21.96
+      ],
+      "relative_errors": [
+        0.1475,
+        0.1279,
+        0.4069
+      ],
+      "mape": 0.2275,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "stove",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.15964974978744922,
+        0.6786493913937174,
+        0.7240820386799972
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        29.04,
+        22.86,
+        27.41
+      ],
+      "relative_errors": [
+        1.8187,
+        0.3369,
+        0.3785
+      ],
+      "mape": 0.8447,
+      "covered": false
+    },
+    {
+      "video_id": "40777060",
+      "category": "table",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.5674638045769738,
+        0.9832933114108504,
+        1.2384917360270091
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        11.75,
+        53.33,
+        78.85
+      ],
+      "relative_errors": [
+        0.207,
+        0.5424,
+        0.6367
+      ],
+      "mape": 0.462,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "cabinet",
+      "n_objects_gt": 15,
+      "gt_size_m": [
+        0.42892884593329245,
+        0.6675258763842358,
+        0.9770077940553042
+      ],
+      "pred_size_m": [
+        0.31,
+        0.85,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        11.89,
+        18.25,
+        3.7
+      ],
+      "relative_errors": [
+        0.2773,
+        0.2734,
+        0.0379
+      ],
+      "mape": 0.1962,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "chair",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.4400683263653773,
+        0.4635790429516001,
+        0.7627499002460597
+      ],
+      "pred_size_m": [
+        0.48,
+        0.48,
+        0.75
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        3.99,
+        1.64,
+        1.27
+      ],
+      "relative_errors": [
+        0.0907,
+        0.0354,
+        0.0167
+      ],
+      "mape": 0.0476,
+      "covered": true
+    },
+    {
+      "video_id": "40777063",
+      "category": "dishwasher",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.6075201273731302,
+        0.6253242798644896,
+        0.9192955823181592
+      ],
+      "pred_size_m": [
+        0.45,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.75,
+        2.47,
+        6.93
+      ],
+      "relative_errors": [
+        0.2593,
+        0.0395,
+        0.0754
+      ],
+      "mape": 0.1247,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "fireplace",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.23172386474915901,
+        1.0836237020344024,
+        1.7751755141445973
+      ],
+      "pred_size_m": [
+        0.55,
+        0.55,
+        0.65
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        31.83,
+        53.36,
+        112.52
+      ],
+      "relative_errors": [
+        1.3735,
+        0.4924,
+        0.6338
+      ],
+      "mape": 0.8333,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "oven",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.6534459997503594,
+        0.7730528113505775,
+        0.7768922819694616
+      ],
+      "pred_size_m": [
+        0.45,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        20.34,
+        12.31,
+        7.31
+      ],
+      "relative_errors": [
+        0.3113,
+        0.1592,
+        0.0941
+      ],
+      "mape": 0.1882,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "refrigerator",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.8470073543494081,
+        0.9768320829662023,
+        1.7823478913386333
+      ],
+      "pred_size_m": [
+        0.45,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        39.7,
+        32.68,
+        93.23
+      ],
+      "relative_errors": [
+        0.4687,
+        0.3346,
+        0.5231
+      ],
+      "mape": 0.4421,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "shelf",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.3752777910036408,
+        0.7902923164157993,
+        1.8139236884731729
+      ],
+      "pred_size_m": [
+        0.31,
+        0.85,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        6.53,
+        5.97,
+        87.39
+      ],
+      "relative_errors": [
+        0.1739,
+        0.0756,
+        0.4818
+      ],
+      "mape": 0.2438,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "sink",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.1695343614101747,
+        0.4704216828926378,
+        0.5643428626707115
+      ],
+      "pred_size_m": [
+        0.15,
+        0.45,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        1.95,
+        2.04,
+        11.43
+      ],
+      "relative_errors": [
+        0.1152,
+        0.0434,
+        0.2026
+      ],
+      "mape": 0.1204,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "stool",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.4303946141135991,
+        0.46313408932432526,
+        0.7331765847297277
+      ],
+      "pred_size_m": [
+        0.31,
+        0.31,
+        0.31
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        12.04,
+        15.31,
+        42.32
+      ],
+      "relative_errors": [
+        0.2797,
+        0.3306,
+        0.5772
+      ],
+      "mape": 0.3959,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "stove",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.1668817338278816,
+        0.6402654660890973,
+        0.7730528113505772
+      ],
+      "pred_size_m": [
+        0.45,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        28.31,
+        0.97,
+        7.69
+      ],
+      "relative_errors": [
+        1.6965,
+        0.0152,
+        0.0995
+      ],
+      "mape": 0.6038,
+      "covered": false
+    },
+    {
+      "video_id": "40777063",
+      "category": "table",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.6831016519171677,
+        1.0480784972512445,
+        1.0675321667221649
+      ],
+      "pred_size_m": [
+        0.45,
+        0.65,
+        0.85
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        23.31,
+        39.81,
+        21.75
+      ],
+      "relative_errors": [
+        0.3412,
+        0.3798,
+        0.2038
+      ],
+      "mape": 0.3083,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "cabinet",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.5436906923751591,
+        0.651705196338008,
+        1.5668453422828748
+      ],
+      "pred_size_m": [
+        0.38,
+        0.38,
+        0.95
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        16.37,
+        27.17,
+        61.68
+      ],
+      "relative_errors": [
+        0.3011,
+        0.4169,
+        0.3937
+      ],
+      "mape": 0.3706,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "chair",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.7302349823210932,
+        0.8185774660216802,
+        0.934446038861235
+      ],
+      "pred_size_m": [
+        0.61,
+        0.87,
+        1.07
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        12.02,
+        5.14,
+        13.56
+      ],
+      "relative_errors": [
+        0.1647,
+        0.0628,
+        0.1451
+      ],
+      "mape": 0.1242,
+      "covered": true
+    },
+    {
+      "video_id": "40777065",
+      "category": "fireplace",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.3309190577609685,
+        1.1073537884099907,
+        1.9706277501081724
+      ],
+      "pred_size_m": [
+        0.45,
+        0.45,
+        0.95
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        11.91,
+        65.74,
+        102.06
+      ],
+      "relative_errors": [
+        0.3598,
+        0.5936,
+        0.5179
+      ],
+      "mape": 0.4905,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "shelf",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.3311703215099683,
+        1.4066112758427356,
+        2.087344917799993
+      ],
+      "pred_size_m": [
+        0.87,
+        1.23,
+        1.84
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        53.88,
+        17.66,
+        24.73
+      ],
+      "relative_errors": [
+        1.627,
+        0.1256,
+        0.1185
+      ],
+      "mape": 0.6237,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "stool",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.2852277791349817,
+        0.4614217749197082,
+        0.5405143797577913
+      ],
+      "pred_size_m": [
+        0.38,
+        0.38,
+        0.45
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        9.48,
+        8.14,
+        9.05
+      ],
+      "relative_errors": [
+        0.3323,
+        0.1765,
+        0.1675
+      ],
+      "mape": 0.2254,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "table",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.4585071293339479,
+        0.6673575391150793,
+        1.023773925403403
+      ],
+      "pred_size_m": [
+        0.52,
+        0.52,
+        0.75
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        6.15,
+        14.74,
+        27.38
+      ],
+      "relative_errors": [
+        0.1341,
+        0.2208,
+        0.2674
+      ],
+      "mape": 0.2074,
+      "covered": false
+    },
+    {
+      "video_id": "40777065",
+      "category": "tv_monitor",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.04652746712781203,
+        0.6791189876344679,
+        1.2243347317397766
+      ],
+      "pred_size_m": [
+        0.05,
+        0.48,
+        0.52
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        0.35,
+        19.91,
+        70.43
+      ],
+      "relative_errors": [
+        0.0746,
+        0.2932,
+        0.5753
+      ],
+      "mape": 0.3144,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "cabinet",
+      "n_objects_gt": 7,
+      "gt_size_m": [
+        0.5348931632942029,
+        0.6302523920137928,
+        1.2067249617832558
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        6.49,
+        16.03,
+        26.67
+      ],
+      "relative_errors": [
+        0.1213,
+        0.2543,
+        0.221
+      ],
+      "mape": 0.1989,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "chair",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.5627862810370023,
+        0.6146661443303852,
+        0.8829702789042517
+      ],
+      "pred_size_m": [
+        0.47,
+        0.56,
+        0.71
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        9.28,
+        5.47,
+        17.3
+      ],
+      "relative_errors": [
+        0.1649,
+        0.0889,
+        0.1959
+      ],
+      "mape": 0.1499,
+      "covered": true
+    },
+    {
+      "video_id": "40777069",
+      "category": "fireplace",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.4074621942978164,
+        1.1246795863541157,
+        1.8692454285498525
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        6.25,
+        65.47,
+        92.92
+      ],
+      "relative_errors": [
+        0.1535,
+        0.5821,
+        0.4971
+      ],
+      "mape": 0.4109,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "refrigerator",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.5874868059311114,
+        0.8726354015924753,
+        1.7881211521793987
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        11.75,
+        40.26,
+        84.81
+      ],
+      "relative_errors": [
+        0.2,
+        0.4614,
+        0.4743
+      ],
+      "mape": 0.3786,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "shelf",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.3730266489869609,
+        1.3541675539438698,
+        2.026085210139605
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        9.7,
+        88.42,
+        108.61
+      ],
+      "relative_errors": [
+        0.26,
+        0.6529,
+        0.5361
+      ],
+      "mape": 0.483,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "stool",
+      "n_objects_gt": 2,
+      "gt_size_m": [
+        0.4281556294304336,
+        0.5145033290675899,
+        0.6581257418916645
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        4.18,
+        4.45,
+        28.19
+      ],
+      "relative_errors": [
+        0.0977,
+        0.0865,
+        0.4283
+      ],
+      "mape": 0.2042,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "table",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.45697144870432743,
+        0.598844583822822,
+        1.0579531547021177
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        1.3,
+        12.88,
+        11.8
+      ],
+      "relative_errors": [
+        0.0285,
+        0.2152,
+        0.1115
+      ],
+      "mape": 0.1184,
+      "covered": false
+    },
+    {
+      "video_id": "40777069",
+      "category": "tv_monitor",
+      "n_objects_gt": 1,
+      "gt_size_m": [
+        0.05909018900658838,
+        0.6599929052315864,
+        1.1977740198196705
+      ],
+      "pred_size_m": [
+        0.47,
+        0.47,
+        0.94
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        41.09,
+        19.0,
+        25.78
+      ],
+      "relative_errors": [
+        6.9539,
+        0.2879,
+        0.2152
+      ],
+      "mape": 2.4857,
+      "covered": false
+    },
+    {
+      "video_id": "40777073",
+      "category": "cabinet",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.437197239858115,
+        0.7518732517961394,
+        1.4415096469394157
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.22
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        17.28,
+        15.81,
+        22.15
+      ],
+      "relative_errors": [
+        0.3953,
+        0.2103,
+        0.1537
+      ],
+      "mape": 0.2531,
+      "covered": false
+    },
+    {
+      "video_id": "40777073",
+      "category": "shelf",
+      "n_objects_gt": 4,
+      "gt_size_m": [
+        0.45202269106757653,
+        1.2801938376679878,
+        1.8180899867758489
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.22
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.8,
+        37.02,
+        59.81
+      ],
+      "relative_errors": [
+        0.3495,
+        0.2892,
+        0.329
+      ],
+      "mape": 0.3225,
+      "covered": false
+    },
+    {
+      "video_id": "40777079",
+      "category": "cabinet",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.457405130892269,
+        0.744574873043194,
+        1.4444174864619175
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.21
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        15.26,
+        16.54,
+        23.44
+      ],
+      "relative_errors": [
+        0.3336,
+        0.2222,
+        0.1623
+      ],
+      "mape": 0.2394,
+      "covered": false
+    },
+    {
+      "video_id": "40777079",
+      "category": "shelf",
+      "n_objects_gt": 3,
+      "gt_size_m": [
+        0.3951861373479463,
+        1.0869431089787591,
+        1.444121880879599
+      ],
+      "pred_size_m": [
+        0.61,
+        0.91,
+        1.21
+      ],
+      "error": null,
+      "axis_abs_error_cm": [
+        21.48,
+        17.69,
+        23.41
+      ],
+      "relative_errors": [
+        0.5436,
+        0.1628,
+        0.1621
+      ],
+      "mape": 0.2895,
+      "covered": false
+    }
+  ]
+}

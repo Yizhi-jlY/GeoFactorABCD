@@ -1,0 +1,77 @@
+{
+  "contract_ok": true,
+  "n_scenes": 4,
+  "meta": {
+    "level": "M",
+    "benchmark": "ARKitScenes 3DOD (real)",
+    "gt_source": "segments.obbAligned.axesLengths (metres)",
+    "input": "RGB frames + category names ONLY; NO GT box/size/depth/pose/mesh",
+    "frame_selection": "deterministic evenly-spaced 3 frames (GT-independent)",
+    "ambiguity": "one prediction per (scene,category); GT=per-axis median of that category",
+    "n_scenes": 4,
+    "model": "MOCK"
+  },
+  "sample": [
+    {
+      "video_id": "40753679",
+      "frames": [
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753679\\40753679\\40753679_frames\\lowres_wide\\40753679_6790.132.png",
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753679\\40753679\\40753679_frames\\lowres_wide\\40753679_6818.119.png",
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753679\\40753679\\40753679_frames\\lowres_wide\\40753679_6846.006.png"
+      ],
+      "gt": {
+        "table": [
+          0.7676446068329104,
+          1.2002718349408903,
+          1.2072017818500946
+        ],
+        "tv_monitor": [
+          0.06917800294675679,
+          0.778546706267319,
+          1.3354773286061938
+        ],
+        "chair": [
+          0.7274585550348303,
+          0.759256228775056,
+          1.0501025200398069
+        ]
+      },
+      "n_per_cat": {
+        "table": 1,
+        "tv_monitor": 1,
+        "chair": 3
+      }
+    },
+    {
+      "video_id": "40753686",
+      "frames": [
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753686\\40753686\\40753686_frames\\lowres_wide\\40753686_6853.436.png",
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753686\\40753686\\40753686_frames\\lowres_wide\\40753686_6877.008.png",
+        "C:\\Users\\JLY\\Desktop\\房屋\\ARKitScenes_2scenes\\40753686\\40753686\\40753686_frames\\lowres_wide\\40753686_6900.614.png"
+      ],
+      "gt": {
+        "table": [
+          0.7383188631544527,
+          1.2190588891482796,
+          1.2543036099133802
+        ],
+        "chair": [
+          0.7257979059552122,
+          0.8111354633344666,
+          1.0225314517371136
+        ],
+        "tv_monitor": [
+          0.06799605542073228,
+          0.7795994957409412,
+          1.3706383950734173
+        ]
+      },
+      "n_per_cat": {
+        "table": 1,
+        "chair": 3,
+        "tv_monitor": 1
+      }
+    }
+  ],
+  "note": "mock: no model run, NO MAPE reported"
+}

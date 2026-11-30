@@ -28,6 +28,7 @@ SHARED = [
     "scripts/build_sft_data.py", "scripts/train_qwen_sft.py", "scripts/qwen_smoke.py",
     "scripts/run_cvbench_eval.py", "scripts/run_calibration.py", "scripts/run_multistart.py",
     "scripts/audit_r3d_gt.py", "scripts/run_mindcube_eval.py", "scripts/audit_arkit_gt.py",
+    "scripts/run_arkit_qwen_baseline.py", "deploy/pack_arkit_for_eval.py",
     "tests/test_reassoc.py", "tests/test_cvbench.py", "tests/test_checkpoint.py", "tests/test_r3dbench.py",
     "tests/test_mindcube.py", "tests/test_arkit_real.py",
     "configs/p1_cover.json", "deploy/download_cvbench.sh", "deploy/build_cvbench_images.py", "deploy/run_cvbench_qwen.sh",

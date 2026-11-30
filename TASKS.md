@@ -31,7 +31,7 @@
 | **MindCube** | **下载完成 + 契约接入** | `lf2:/tmp/data/public/MLL-Lab_MindCube/data.zip` 615M，`/tmp/data/mindcube/data` 已解包 658M（1117 图组）；`geofactor/data/mindcube.py`（`mindcube-1.0`）+ 5 项单测；`scripts/run_mindcube_eval.py`。21K 题/1050 tinybench，MIT |
 | VSI-Bench / ReVSI / PointArena | 排队下载中 | 体积 5.337 / 4.539 / 1.155 GiB（`results/registry_probe/hf_probe.json`）；tmux `dl_public` 队列 |
 | SpatialScore / SpatialCorpus | 排队（带宽受限） | 14.726 / 68.58 GiB；当前代理 ~0.6–1 MB/s 需数十小时，未宣称已下载 |
-| **ARKitScenes 3DOD** | **真实数据已接入** | 官方脚本实测无需登录凭证；已下载 2 场景（40753679/40753686，RGB+depth+内参+位姿+3dod JSON+mesh，228M）。OBB 单位核实：`obbAligned.axesLengths`=米制 GT，`obb`=厘米预处理框（非 GT）；`docs/papers/07_arkitscenes_contract_verification.md`。`load_3dod_json` + 4 单测；真实 GT 审计 `results/S6_arkit_real/`（10 物体，chair 1.04m/table 1.25m/tv 1.37m）。样本极小仅管线验证 |
+| **ARKitScenes 3DOD** | **10 场景 + Qwen baseline 完成** | 官方脚本无需登录凭证，下载 10 场景（148 物体/13 类）。OBB 契约见 `docs/papers/07_arkitscenes_contract_verification.md`。GT 审计 `results/S6_arkit_real/gt_size_audit.json`（cabinet 1.02m/shelf 1.55m/chair 0.94m）。Qwen3-VL-4B 直接尺寸 baseline（`run_arkit_qwen_baseline.py`，仅 RGB+类别名，严格 GT 隔离）：`results/S6_arkit_real/qwen_direct/` MAPE **0.3618**（51/59 解析，within10 3.9%），失败分析 `FAILURE_ANALYSIS.md`；退化常数预测 10 项、类别跳过 8 项。样本小，Level-M 非论文主表 |
 | 3D-FRONT / 3D-FUTURE / Structured3D | 阻塞 | 需申请（表单/邮件） |
 | RefCOCO | 入口已核实 | `lichengunc/refer`（原 UNC 服务器已失效），未下载 |
 | **本地真实房源数据接入** | **只读扫描完成** | `deploy/scan_realestate.py` → `C:/Users/JLY/Desktop/房屋/realestate_scan/{scene_manifest.json,board.html,MIN_HUMAN_ANNOTATION.json}`：71 套/729 图/77 特征/22 户型图尺寸标注；严格分层 provenance，无虚构 GT，业务图片未上传/未入库 |
