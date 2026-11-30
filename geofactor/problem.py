@@ -36,6 +36,11 @@ class Problem:
                 from .silhouette import project_silhouette,signed_distance
                 poly=project_silhouette(q,v)
                 r=signed_distance(value,poly)
+                # "cover": a segmenter mask is conservative (inside the true silhouette), so
+                # only points OUTSIDE the projected polygon are penalised. This removes the
+                # systematic shrink bias of the two-sided residual.
+                if f.get("mode")=="cover":
+                    r=np.maximum(r,0.0)
                 return np.asarray(r).ravel()/np.asarray(f["sigma"])
             uv,z=camera_project(pts[np.asarray(a["corners"],int)],self.pose(x,a["view"]),v["K"],v.get("distortion",[0,0]))
             if kind=="pixel":

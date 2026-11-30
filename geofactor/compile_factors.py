@@ -66,6 +66,7 @@ def build_scene(world, obs_by_view, tracks, parsed, plan_assignment, sim, cfg,
                                 "cost": 1, "provenance": "depth_backprojection"})
             factors.append({"id": f"sil:{vid}:{oid}", "kind": "silhouette", "view": vid, "object": oid,
                             "value": np.asarray(pts).tolist(), "sigma": cfg.get("silhouette_sigma", 4.0),
+                            "mode": cfg.get("silhouette_mode", "signed"),
                             "role": role, "source_class": "measurement", "confidence": 1.0,
                             "cost": 1, "provenance": "mask_contour",
                             "mask_area": int(obs["mask"].sum()),
