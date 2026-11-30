@@ -1,0 +1,243 @@
+{
+  "schema_version": "1.0",
+  "project_id": "GeoFactorABCD",
+  "task_id": "P1_abcd",
+  "title": "P1 · lf2 Qwen3-VL 零样本实测",
+  "task_type": "other",
+  "created_at": "2026-11-30T21:47:00+08:00",
+  "updated_at": "2026-11-30T21:47:00+08:00",
+  "status": "READY_FOR_REVIEW",
+  "summary": "固定 Qwen3-VL-4B 权重，完成 CUDA、单图和四场景 B 实测。D 线同时复核像素标注与下游尺寸。",
+  "tags": [
+    "P1",
+    "Qwen3-VL",
+    "lf2",
+    "B",
+    "D"
+  ],
+  "review_index": "REVIEW/P1_abcd/INDEX.md",
+  "artifacts": [
+    {
+      "artifact_id": "lf2-qwen-0",
+      "type": "document",
+      "title": "固定权重与配置校验",
+      "path": "results/P1_qwen_lf2/env/checkpoint.json",
+      "description": "两片权重 SHA-256 与配置 Git blob 哈希校验",
+      "source_paths": [
+        "deploy/README.md"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-1",
+      "type": "document",
+      "title": "CUDA 与 BF16 检查",
+      "path": "results/P1_qwen_lf2/env/preflight.json",
+      "description": "GPU 可用性、BF16 矩阵乘法与图像处理器输入形状",
+      "source_paths": [
+        "scripts/qwen_smoke.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-2",
+      "type": "document",
+      "title": "合成数据划分",
+      "path": "results/P1_qwen_lf2/env/dataset-manifest.json",
+      "description": "服务器数据的生成配置和样本索引",
+      "source_paths": [
+        "scripts/build_dataset.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-3",
+      "type": "document",
+      "title": "实测源码指纹",
+      "path": "results/P1_qwen_lf2/env/source-code.json",
+      "description": "lf2 上的源码散列与本地提交一致",
+      "source_paths": [
+        "deploy/README.md"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-4",
+      "type": "document",
+      "title": "运行依赖版本",
+      "path": "results/P1_qwen_lf2/env/requirements-lf2.txt",
+      "description": "lf2 GPU 环境的软件包版本",
+      "source_paths": [
+        "deploy/setup_server.sh"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-5",
+      "type": "document",
+      "title": "CPU 测试与 P0 回归",
+      "path": "results/P1_qwen_lf2/env/cpu-audit.json",
+      "description": "CPU 单测通过数量和 P0 核心指标复跑结果",
+      "source_paths": [
+        "geofactor/run.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-6",
+      "type": "document",
+      "title": "Qwen GPU smoke",
+      "path": "results/P1_qwen_lf2/smoke/report.json",
+      "description": "单图与 B 标签契约、时延和显存",
+      "source_paths": [
+        "scripts/qwen_smoke.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-7",
+      "type": "document",
+      "title": "Smoke 原始响应",
+      "path": "results/P1_qwen_lf2/smoke/calls.jsonl",
+      "description": "输入输出 token、JSON 和生成耗时",
+      "source_paths": [
+        "geofactor/providers/qwen.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-8",
+      "type": "document",
+      "title": "B 线结果",
+      "path": "results/P1_qwen_lf2/b/summary.json",
+      "description": "四场景逐例结果和可配对场景 MAPE",
+      "source_paths": [
+        "scripts/run_qwen_evidence.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-9",
+      "type": "document",
+      "title": "B 线原始响应",
+      "path": "results/P1_qwen_lf2/b/qwen_calls.jsonl",
+      "description": "四场景的零样本标签生成记录",
+      "source_paths": [
+        "geofactor/providers/qwen.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-10",
+      "type": "document",
+      "title": "D 线结果",
+      "path": "results/P1_qwen_lf2/d/report.json",
+      "description": "标注契约、PCK、通过验证的因子和三组下游 MAPE",
+      "source_paths": [
+        "scripts/run_d_line.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-11",
+      "type": "document",
+      "title": "D 线逐视角结果",
+      "path": "results/P1_qwen_lf2/d/summary.json",
+      "description": "四场景八视角的契约结果、PCK 和尺寸 MAPE",
+      "source_paths": [
+        "scripts/run_d_line.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-12",
+      "type": "document",
+      "title": "D 线原始响应",
+      "path": "results/P1_qwen_lf2/d/qwen_calls.jsonl",
+      "description": "逐次生成、重试和源视角",
+      "source_paths": [
+        "geofactor/sketch/predict.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "lf2 实跑输出和复现实验输入已核对"
+      ]
+    },
+    {
+      "artifact_id": "lf2-qwen-13",
+      "type": "document",
+      "title": "D 求解复查",
+      "path": "results/P1_qwen_lf2/d/solver-audit.json",
+      "description": "使用缓存的真实 Qwen 标注和 640 次评估上限复查",
+      "source_paths": [
+        "scripts/run_d_line.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "保持像素验证设置及输入不变，仅提高求解上限"
+      ]
+    }
+  ],
+  "metrics": [],
+  "user_checks": [],
+  "known_gaps": [
+    "四个受控合成测试场景",
+    "B 在 seed 1203 的标签不全",
+    "D 未生成通过像素校验的候选因子",
+    "真实数据和 LoRA 待验证",
+    "seed 1203 的去轮廓和 D→A 求解在 640 次评估上限仍未收敛"
+  ],
+  "change_log": [
+    "归档真实权重的零样本运行记录、依赖版本和 CPU 回归输出。"
+  ]
+}

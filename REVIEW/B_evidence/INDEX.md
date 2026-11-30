@@ -11,5 +11,6 @@
 - [results/P0_synthetic/run.json](../../results/P0_synthetic/run.json)
 
 ## 未完成/限制
-- Qwen真实推理与训练未执行
+- lf2 的四场景 Qwen 零样本推理已归档，完整标签通过 3/4。 [P1 GPU 实测](../P1_abcd/INDEX.md)
+- Qwen 训练仍待执行
 - 候选校准、GRPO及公开评测未完成

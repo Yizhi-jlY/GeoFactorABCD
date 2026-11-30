@@ -1,0 +1,37 @@
+{
+  "python": "3.11.18",
+  "torch": "2.6.0+cu124",
+  "transformers": "5.24.1",
+  "cuda_runtime": "12.4",
+  "cuda_available": true,
+  "physical_gpu_index": 3,
+  "visible_devices": 1,
+  "gpu": "NVIDIA GeForce RTX 4090",
+  "bf16_matmul_expected": 204,
+  "bf16_matmul_actual": 204.0,
+  "architectures": [
+    "Qwen3VLForConditionalGeneration"
+  ],
+  "processor_input_shapes": {
+    "input_ids": [
+      1,
+      314
+    ],
+    "attention_mask": [
+      1,
+      314
+    ],
+    "mm_token_type_ids": [
+      1,
+      314
+    ],
+    "pixel_values": [
+      1200,
+      1536
+    ],
+    "image_grid_thw": [
+      1,
+      3
+    ]
+  }
+}

@@ -107,7 +107,7 @@
   "metrics": [],
   "user_checks": [],
   "known_gaps": [
-    "Qwen真实推理与训练未执行",
+    "lf2 四场景零样本标签通过 3/4，Qwen 训练仍待执行",
     "候选校准、GRPO及公开评测未完成"
   ],
   "change_log": [

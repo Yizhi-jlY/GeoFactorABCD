@@ -48,7 +48,7 @@ python scripts/train_qwen_sft.py data/d_sft.jsonl results/d_sft --model Qwen/Qwe
 |---|---|
 | `geofactor/sketch/contract.py` | D 的严格向量契约（原始像素、corner ID、可见性） |
 | `geofactor/sketch/compile.py` | 预测 → 候选因子（像素验证 ≠ 语义正确，双重记账） |
-| `geofactor/sketch/predict.py` | Qwen-VL 标注入口（schema 修复只限格式，不造几何） |
+| `geofactor/sketch/predict.py` | Qwen-VL 标注入口，严格校验原图尺寸、坐标和对象 ID |
 | `geofactor/sketch/render.py` `layer_metrics.py` | 透明层合成、off-mark 保持指标 |
 | `geofactor/sketch/metrics.py` | PCK、端点误差、三角化一致性 |
 | `geofactor/sketch/torch_head.py` | 连续几何头（可选，独立实验） |
@@ -65,9 +65,8 @@ python scripts/train_qwen_sft.py data/d_sft.jsonl results/d_sft --model Qwen/Qwe
 
 ## 状态（诚实版）
 
-- P0：ABC 9 + D 8 测试（原 17）→ 现 **31 tests**；D 合成链路数值与 `docs/13` 表一致（已复跑）。
-- P1：受控合成集上 A/B/C 未超过深度初值/类别先验（见 `REVIEW/P1_abcd`），属**中性/负结果**，需真实公开数据与 Qwen 实跑。
-- D：契约、编译、指标、Qwen 入口齐全；**未用训练后的 D 模型**报告精度，仅零样本 smoke 可跑。
+- P0 的主要指标已复跑，37 项 CPU 测试通过。 [回归审计](results/P1_qwen_lf2/env/cpu-audit.json)
+- P1 已归档先前的几何基线结果和 lf2 的四场景 Qwen 零样本 B、D 实测。D 的 0 个因子通过像素验证，训练与真实图评测待做。 [P1 结果](REVIEW/P1_abcd/INDEX.md) · [部署与复跑](deploy/README.md)
 - 未上传房源照片；模型仅本地加载。
 
 ## 引用

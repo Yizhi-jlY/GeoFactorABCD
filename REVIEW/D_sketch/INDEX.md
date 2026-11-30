@@ -15,4 +15,6 @@
 - [测试日志](../00_project/tests_abcd.log)
 - [完整四线检查](../00_project/INDEX.md)
 
-未完成：Qwen 真实 forward/LoRA、原生 RGBA 生成与正式公开 benchmark；native raster association、正式数据与相机/户型自动解析、flow LoRA 与 GRPO 等待后续执行。D P0 仅合成验证；不比较外部模型性能。渲染的正确性不证明生成模型的语义正确性。
+lf2 已完成真实 Qwen 零样本推理。八个候选视角中有七个通过格式校验，零个点因子通过像素验证。 [P1 GPU 实测](../P1_abcd/INDEX.md)
+
+LoRA、原生 RGBA 生成、正式公开 benchmark、raster association、相机与户型自动解析、flow LoRA 和 GRPO 仍待执行。

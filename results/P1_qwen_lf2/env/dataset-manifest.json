@@ -1,0 +1,111 @@
+{
+  "config": {
+    "seed": 42,
+    "max_nfev": 160,
+    "huber": 2.0,
+    "budget": 18,
+    "ridge": 0.0001,
+    "rank_tol": 1e-06,
+    "accept_eps": 1e-05,
+    "max_feedback_rounds": 4,
+    "confidence_floor": 0.05,
+    "camera_prior_sigma_m": 0.12,
+    "camera_prior_sigma_rad": 0.08,
+    "pixel_sigma": 2.0,
+    "plan_sigma_m": 0.035,
+    "max_attempts_per_round": 16,
+    "n_objects": 3
+  },
+  "splits": {
+    "train": [
+      {
+        "seed": 1000,
+        "dir": "train/s1000",
+        "objects": 3,
+        "factors": 33
+      },
+      {
+        "seed": 1001,
+        "dir": "train/s1001",
+        "objects": 3,
+        "factors": 29
+      },
+      {
+        "seed": 1002,
+        "dir": "train/s1002",
+        "objects": 3,
+        "factors": 27
+      },
+      {
+        "seed": 1003,
+        "dir": "train/s1003",
+        "objects": 3,
+        "factors": 33
+      },
+      {
+        "seed": 1004,
+        "dir": "train/s1004",
+        "objects": 3,
+        "factors": 33
+      },
+      {
+        "seed": 1005,
+        "dir": "train/s1005",
+        "objects": 3,
+        "factors": 35
+      }
+    ],
+    "val": [
+      {
+        "seed": 1100,
+        "dir": "val/s1100",
+        "objects": 3,
+        "factors": 33
+      },
+      {
+        "seed": 1101,
+        "dir": "val/s1101",
+        "objects": 3,
+        "factors": 33
+      },
+      {
+        "seed": 1102,
+        "dir": "val/s1102",
+        "objects": 3,
+        "factors": 29
+      },
+      {
+        "seed": 1103,
+        "dir": "val/s1103",
+        "objects": 3,
+        "factors": 38
+      }
+    ],
+    "test": [
+      {
+        "seed": 1200,
+        "dir": "test/s1200",
+        "objects": 3,
+        "factors": 29
+      },
+      {
+        "seed": 1201,
+        "dir": "test/s1201",
+        "objects": 3,
+        "factors": 31
+      },
+      {
+        "seed": 1202,
+        "dir": "test/s1202",
+        "objects": 3,
+        "factors": 31
+      },
+      {
+        "seed": 1203,
+        "dir": "test/s1203",
+        "objects": 3,
+        "factors": 35
+      }
+    ]
+  }
+}

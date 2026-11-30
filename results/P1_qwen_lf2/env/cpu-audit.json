@@ -1,0 +1,100 @@
+{
+  "GeoFactorABC": {
+    "tests_passed": 27,
+    "p0_records_exact_for_reported_metrics": true,
+    "p0_reference": "results/P0_synthetic/run.json",
+    "p0_reference_sha256": "80fd2bf1a39dd5018fd10399d776edc61313b61b310eda8d7d2d7a975191047c",
+    "p0_records": [
+      {
+        "variant": null,
+        "method": "A",
+        "mape": 0.014447558062943193,
+        "test_loss": 15.457537804103934,
+        "rank": 6,
+        "fit_count": 32
+      },
+      {
+        "variant": null,
+        "method": "B-random",
+        "mape": 0.014867806958212748,
+        "test_loss": 15.355885814121194,
+        "rank": 6,
+        "fit_count": 26
+      },
+      {
+        "variant": null,
+        "method": "B-confidence",
+        "mape": 0.01780501717330046,
+        "test_loss": 15.589137825853754,
+        "rank": 6,
+        "fit_count": 26
+      },
+      {
+        "variant": null,
+        "method": "B",
+        "mape": 0.008474162203721675,
+        "test_loss": 15.104366347081603,
+        "rank": 6,
+        "fit_count": 26
+      },
+      {
+        "variant": null,
+        "method": "C",
+        "mape": 0.008290687201865357,
+        "test_loss": 15.15658383317758,
+        "rank": 6,
+        "fit_count": 26
+      }
+    ]
+  },
+  "GeoFactorABCD": {
+    "tests_passed": 37,
+    "p0_records_exact_for_reported_metrics": true,
+    "p0_reference": "results/P0_ABCD_rendered/run.json",
+    "p0_reference_sha256": "e816ad4c81cdeed4436a4612dd6fdd006fe9cafcd9fb4997bac3c5b9f1cb48b0",
+    "p0_records": [
+      {
+        "variant": "oracle_renderer",
+        "method": "B",
+        "mape": 0.00612904813092816,
+        "test_loss": 0.20909956913649302,
+        "rank": 2,
+        "fit_count": 22
+      },
+      {
+        "variant": "noisy",
+        "method": "B",
+        "mape": 0.00976502112112319,
+        "test_loss": 0.1354041780604837,
+        "rank": 2,
+        "fit_count": 22
+      },
+      {
+        "variant": "corrupt",
+        "method": "B",
+        "mape": 0.025397506190881162,
+        "test_loss": 0.9715511686250099,
+        "rank": 2,
+        "fit_count": 22
+      },
+      {
+        "variant": "verified_corrupt",
+        "method": "B",
+        "mape": 0.025397506190881162,
+        "test_loss": 0.9715511686250099,
+        "rank": 2,
+        "fit_count": 22
+      },
+      {
+        "variant": "verified_corrupt",
+        "method": "C",
+        "mape": 0.015593449119250402,
+        "test_loss": 0.37518873935707503,
+        "rank": 2,
+        "fit_count": 22
+      }
+    ],
+    "p0_annotation_metrics_exact": false,
+    "p0_annotation_endpoint_max_abs_diff_px": 4.440892098500626e-16
+  }
+}

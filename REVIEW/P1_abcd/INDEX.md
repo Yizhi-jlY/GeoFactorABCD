@@ -1,5 +1,27 @@
 # P1 · ABCD 四线合成实验（2026-11-30）
 
+## lf2 · Qwen3-VL 零样本 GPU 实测
+
+在 lf2 的 3 号 RTX 4090 上使用 BF16 运行 Qwen3-VL-4B-Instruct，固定 Hugging Face revision 为 `ebb281ec70b05090aa6165b016eac8ec08e71b17`。权重经 ModelScope 下载后通过该 revision 的 SHA-256 校验。合成集采用服务器的 6/4/4 划分，实测为 seed 1200–1203 四场景，每景三件家具、两个候选视角。B 和 D 只读取候选视角。 [模型校验](../../results/P1_qwen_lf2/env/checkpoint.json) · [复跑命令](../../deploy/README.md)
+
+| 检查 | 实测 |
+|---|---|
+| 共享 GPU smoke（在 ABC 源码运行） | 单图 1.66 秒，B 标签 9.69 秒，10/10 个标签通过校验 |
+| smoke 峰值显存 | 分配 8.56 GiB，保留 8.68 GiB |
+| B 标签 | 4/4 次生成可解析为 JSON，3/4 场景通过完整契约 |
+| B 尺寸 MAPE | 三个可配对场景 20.997% → 19.992% |
+| D 标注 | 9/9 次生成可解析为 JSON，7/8 个视角通过格式与坐标校验 |
+| D 原图点 PCK@5 px | 召回 0/15，精确率 0/4，0 个候选因子通过像素验证 |
+| D→A 尺寸 MAPE | 轮廓 A 19.433%，去轮廓 A 16.013%，D→A 16.013%（各 4 场景） |
+
+**B 线。** seed 1203 只返回 4/10 个标签。其余三景排除了 24/28 个候选因子，其中两景只剩必选因子。B 的逐场景结果与 ABC 实跑一致。 [B 逐场景输出](../../results/P1_qwen_lf2/b/summary.json) · [B 原始响应](../../results/P1_qwen_lf2/b/qwen_calls.jsonl)
+
+**D 线。** seed 1200 的 v0 两次返回超出原图边界的可见点，视角被拒收。通过校验的七个视角中，六个返回空标注，另一个返回四点，均未通过像素验证。D→A 与去轮廓 A 保留相同的深度点和先验，两个输出在四景逐一相同。默认预算下这两组在 seed 1202、1203 未收敛，表中记录的是停止时的值。 [D 汇总](../../results/P1_qwen_lf2/d/report.json) · [逐视角与求解状态](../../results/P1_qwen_lf2/d/summary.json) · [D 原始响应](../../results/P1_qwen_lf2/d/qwen_calls.jsonl)
+
+使用缓存预测将求解上限从 160 次提高到 640 次，seed 1202 收敛，seed 1203 仍未收敛。两组在复查中仍逐场景一致。 [求解复查](../../results/P1_qwen_lf2/d/solver-audit.json)
+
+本地和 lf2 各通过 37 项 CPU 单测。P0 尺寸 MAPE、测试损失和秩与原记录逐项一致，D 的线段端点 MAE 有小于 `1e-15 px` 的浮点差异。 [CPU 回归](../../results/P1_qwen_lf2/env/cpu-audit.json) · [Smoke 报告](../../results/P1_qwen_lf2/smoke/report.json)
+
 ## 结论先行（negative / neutral pilot）
 
 在本轮受控合成数据上，**几何联合优化（A）没有超过"深度初值"与"类别中位数先验"两个简单基线**：
@@ -54,7 +76,7 @@ B 的信息选择在同预算下与随机/置信排序无显著差异（18.8–1
 ## 下一步（按优先级）
 
 1. 在 test split 注入 `--swap-errors 1..2`，验证 C 的 guard 接受率与尾部误差（H3 的可证伪形式）。
-2. 用 Qwen-VL 读平面图尺寸（`scripts/run_qwen_evidence.py`、`providers/plan_reader.py`）替换比例先验，记录读数误差。
+2. 用 Qwen-VL 读平面图尺寸（`providers/plan_reader.py`）替换比例先验，记录读数误差。
 3. 公开真值数据（ARKitScenes 3DOD 标注 + 视频帧）替换合成集；`data/arkitscenes.py` 已给出契约解析。
 4. 对 `width` 轴输出弃权而非点估计，报告 selective risk / coverage。
 
@@ -70,5 +92,5 @@ B 的信息选择在同预算下与随机/置信排序无显著差异（18.8–1
 |---|---|
 | D→A/B/C 合成链路复跑 | 与 `docs/13` 表一致：oracle 0.613%、noisy 0.977%、corrupt 2.540%、verified_corrupt+B 2.540%、verified_corrupt+C 1.559% |
 | 代码新增 | `sketch/predict.py`（Qwen 标注→契约→因子）、`scripts/run_d_line.py`（D→A 下游）、`scripts/build_d_sft.py` |
-| 未完成 | 训练后 D 模型的精度、真实照片上的 D 评测；需 GPU 与 Qwen 实跑（见 AI_HANDOFF） |
+| 未完成 | 训练后 D 模型精度与真实照片评测。零样本合成实测见本页开头。 |
 | 结论 | D 的像素验证无法修复"仍在真实边缘上的语义交换"（corrupt 与 verified_corrupt 相同），与 13 号文档一致；C 的独立 guard 能纠正部分 held-out，但不构成统计显著 |
