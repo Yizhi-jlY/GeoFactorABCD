@@ -21,9 +21,13 @@ SHARED = [
     "geofactor/benchmark/eval.py", "geofactor/benchmark/baselines.py",
     "geofactor/providers/qwen.py", "geofactor/providers/plan_reader.py",
     "geofactor/providers/sam.py", "geofactor/providers/lines.py", "geofactor/providers/cloud.py",
-    "geofactor/data/arkitscenes.py",
+    "geofactor/data/arkitscenes.py", "geofactor/data/cvbench.py",
     "scripts/build_dataset.py", "scripts/run_benchmark.py", "scripts/run_qwen_evidence.py",
     "scripts/build_sft_data.py", "scripts/train_qwen_sft.py", "scripts/qwen_smoke.py",
+    "scripts/run_cvbench_eval.py", "scripts/run_calibration.py", "scripts/run_multistart.py",
+    "tests/test_reassoc.py", "tests/test_cvbench.py",
+    "configs/p1_cover.json", "deploy/download_cvbench.sh", "deploy/build_cvbench_images.py", "deploy/run_cvbench_qwen.sh",
+    "docs/BASELINE_REGISTRY.md", "TASKS.md", "REVIEW/S4_real_data/INDEX.md",
 ]
 
 

@@ -6,24 +6,28 @@ from .problem import Problem,load
 from .synthetic import make
 from .solve import fit,loss
 from .evidence import select,uncertainty
-from .feedback import repair
+from .feedback import repair,repair_reassoc
 from .evaluate import sizes
 
 def run(p,cfg,method,proposer=None):
     groups={k:[f["id"] for f in p.factors if f["role"]==k] for k in ("mandatory","candidate","guard","test")}
     base,cand=groups["mandatory"],groups["candidate"]
-    trace=[]; history=[]; choices={}
+    trace=[]; history=[]; choices={}; reassoc_meta=None
     if method=="A":
         ids=base+cand
     else:
-        mode={"B-random":"random","B-confidence":"confidence","B":"information","C":"information"}[method]
+        mode={"B-random":"random","B-confidence":"confidence","B":"information","C":"information",
+              "C-reassoc":"information"}[method]
         ids,trace=select(p,p.x0,base,cand,cfg,mode)
     opt=fit(p,ids,cfg)
     x=opt.x
     if method=="C": x,choices,history=repair(p,x,ids,groups["guard"],cfg,proposer=proposer)
+    if method=="C-reassoc":
+        x,choices,history,reassoc_meta=repair_reassoc(p,x,ids,groups["guard"],cfg)
     pred=p.export(x)
     return {"method":method,"scene_id":p.raw["scene_id"],"solver_success":bool(opt.success),
             "fit_count":len(ids),"fit_ids":ids,"selection_trace":trace,"feedback_trace":history,
+            "feedback_actions":len(history),"reassoc_meta":reassoc_meta,
             "choices":choices,"predictions":pred,"uncertainty":uncertainty(p,x,ids,cfg,choices),
             "test_loss":loss(p,x,groups["test"],cfg) if groups["test"] else None,
             "metrics":sizes(pred,p.raw["gt"]) if "gt" in p.raw else None}
@@ -31,12 +35,12 @@ def run(p,cfg,method,proposer=None):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument("--config",default="configs/p0.json"); ap.add_argument("--scene")
-    ap.add_argument("--method",choices=["A","B-random","B-confidence","B","C","all"],default="all")
+    ap.add_argument("--method",choices=["A","B-random","B-confidence","B","C","C-reassoc","all"],default="all")
     ap.add_argument("--out",required=True); ap.add_argument("--qwen-repair-revision"); ap.add_argument("--image-root",default="."); args=ap.parse_args()
     cfg=json.loads(Path(args.config).read_text()); p=load(args.scene) if args.scene else Problem(make(cfg))
     out=Path(args.out); out.mkdir(parents=True,exist_ok=False)
     start=time.time()
-    methods=["A","B-random","B-confidence","B","C"] if args.method=="all" else [args.method]
+    methods=["A","B-random","B-confidence","B","C","C-reassoc"] if args.method=="all" else [args.method]
     proposer=None
     if args.qwen_repair_revision:
         from .providers.qwen import Qwen,repair_proposer

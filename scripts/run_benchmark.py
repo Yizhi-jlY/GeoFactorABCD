@@ -11,7 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from geofactor import problem, run as runner, calibrate  # noqa: E402
 from geofactor.benchmark import eval as bencheval, baselines  # noqa: E402
 
-METHODS = ["depth_box", "category_prior", "plan_only", "A", "B-random", "B-confidence", "B", "C"]
+METHODS = ["depth_box", "category_prior", "plan_only", "A", "B-random", "B-confidence", "B", "C", "C-reassoc"]
 
 
 def eval_scene(raw, cfg, method, priors):
@@ -80,15 +80,23 @@ def main():
                 continue
             if not metrics:
                 continue
-            rows.append({"scene": s["seed"], "metrics": metrics, "pred": pred})
+            rows.append({"scene": s["seed"], "metrics": metrics, "pred": pred,
+                         "identifiable": (rec.get("uncertainty") or {}).get("identifiable"),
+                         "feedback_actions": rec.get("feedback_actions"),
+                         "reassoc_meta": rec.get("reassoc_meta")})
             if metrics.get("mape") is not None:
                 mape.append(metrics["mape"])
         per_axis = {k: [r["metrics"][k] for r in rows if "metrics" in r and r["metrics"].get(k) is not None]
                     for k in ("mape", "mape_length", "mape_width", "mape_height", "within10",
                               "mape_ident", "abstain_rate")}
         summary = {k: bencheval.bootstrap_ci(v, seed=11) for k, v in per_axis.items()}
+        acts = [r["feedback_actions"] for r in rows if r.get("feedback_actions") is not None]
+        metas = [r["reassoc_meta"] for r in rows if r.get("reassoc_meta")]
         results[m] = {"summary": summary, "n_scenes": len(rows),
                       "failures": sum(1 for r in rows if "error" in r),
+                      "mean_feedback_actions": (float(np.mean(acts)) if acts else None),
+                      "reassoc_acceptance_rate": (float(np.mean([bool(x["accepted"]) for x in metas]))
+                                                  if metas else None),
                       "elapsed_s": round(time.time() - t0, 1), "rows": rows}
         print(m, {k: (round(v["mean"] * 100, 2) if v.get("mean") is not None else None)
                   for k, v in summary.items()})

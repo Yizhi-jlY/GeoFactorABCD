@@ -11,16 +11,14 @@ dist/
 results/**/overlay_*/
 results/**/*.png
 !results/**/frame.png
-data/
-datasets/
-models/
+# Only ignore top-level dataset/weight folders; geofactor/data/*.py is SOURCE CODE.
+/data/
+/datasets/
+/models/
 *.log
 .DS_Store
 .idea/
 .vscode/
-
-# GitHub Actions needs a token with workflow scope; enable manually
-.github/
 
 # GitHub Actions needs a token with workflow scope; enable manually
 .github/
