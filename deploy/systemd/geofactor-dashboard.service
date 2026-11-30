@@ -1,0 +1,13 @@
+[Unit]
+Description=GeoFactor read-only review dashboard (localhost only)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Desktop/GeoFactorABC
+ExecStart=%h/.venvs/geofactor/bin/python REVIEW/_project_dashboard/start_dashboard.py
+Restart=on-failure
+Environment=HOST=127.0.0.1
+
+[Install]
+WantedBy=default.target

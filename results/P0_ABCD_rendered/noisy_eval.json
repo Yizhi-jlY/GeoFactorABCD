@@ -1,0 +1,40 @@
+{
+  "scene_id": "rendered-test-42",
+  "pck_px": 5,
+  "rows": [
+    {
+      "view": "v0",
+      "status": "OK",
+      "n_gt_visible": 10,
+      "n_pred_visible": 10,
+      "matched": 10,
+      "point_mae_px": 3.198825362503327,
+      "pck_recall_all_gt": 0.9,
+      "pck_precision": 0.9,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 15,
+      "edge_n_pred": 15,
+      "edge_endpoint_mae_px": 2.91249802114131,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0
+    },
+    {
+      "view": "v1",
+      "status": "OK",
+      "n_gt_visible": 13,
+      "n_pred_visible": 13,
+      "matched": 13,
+      "point_mae_px": 3.071664213226683,
+      "pck_recall_all_gt": 0.7692307692307693,
+      "pck_precision": 0.7692307692307693,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 22,
+      "edge_n_pred": 22,
+      "edge_endpoint_mae_px": 3.8730551643124715,
+      "edge_recall": 0.8181818181818182,
+      "edge_precision": 0.8181818181818182
+    }
+  ]
+}

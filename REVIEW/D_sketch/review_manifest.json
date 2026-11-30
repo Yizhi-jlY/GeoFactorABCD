@@ -1,0 +1,299 @@
+{
+  "schema_version": "1.0",
+  "project_id": "GeoFactorABCD",
+  "task_id": "D_sketch",
+  "title": "D｜视觉标注生成和几何一致性",
+  "task_type": "other",
+  "created_at": "2026-11-30T10:00:00+08:00",
+  "updated_at": "2026-11-30T10:00:00+08:00",
+  "status": "READY_FOR_REVIEW",
+  "summary": "方案、CPU 证据与 GPU 接口；P0 合成标注不是模型结果。",
+  "tags": [
+    "D",
+    "Qwen",
+    "visual-annotation"
+  ],
+  "review_index": "REVIEW/D_sketch/INDEX.md",
+  "artifacts": [
+    {
+      "artifact_id": "D_sketch-0",
+      "type": "document",
+      "title": "docs/10_D_几何标注生成.md",
+      "path": "docs/10_D_几何标注生成.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/10_D_几何标注生成.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-1",
+      "type": "document",
+      "title": "docs/11_D_文献与Baseline.md",
+      "path": "docs/11_D_文献与Baseline.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/11_D_文献与Baseline.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-2",
+      "type": "document",
+      "title": "docs/12_D_训练与实验任务书.md",
+      "path": "docs/12_D_训练与实验任务书.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/12_D_训练与实验任务书.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-3",
+      "type": "code",
+      "title": "geofactor/sketch/contract.py",
+      "path": "geofactor/sketch/contract.py",
+      "description": "实测软件证据",
+      "source_paths": [
+        "geofactor/sketch/contract.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-4",
+      "type": "code",
+      "title": "geofactor/sketch/render.py",
+      "path": "geofactor/sketch/render.py",
+      "description": "实测软件证据",
+      "source_paths": [
+        "geofactor/sketch/render.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-5",
+      "type": "code",
+      "title": "geofactor/sketch/compile.py",
+      "path": "geofactor/sketch/compile.py",
+      "description": "实测软件证据",
+      "source_paths": [
+        "geofactor/sketch/compile.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-6",
+      "type": "code",
+      "title": "geofactor/sketch/consistency.py",
+      "path": "geofactor/sketch/consistency.py",
+      "description": "实测软件证据",
+      "source_paths": [
+        "geofactor/sketch/consistency.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-7",
+      "type": "code",
+      "title": "geofactor/sketch/layer_metrics.py",
+      "path": "geofactor/sketch/layer_metrics.py",
+      "description": "实测软件证据",
+      "source_paths": [
+        "geofactor/sketch/layer_metrics.py"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-8",
+      "type": "code",
+      "title": "geofactor/sketch/torch_head.py",
+      "path": "geofactor/sketch/torch_head.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "geofactor/sketch/torch_head.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-9",
+      "type": "code",
+      "title": "scripts/qwen_image_sketch.py",
+      "path": "scripts/qwen_image_sketch.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "scripts/qwen_image_sketch.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-10",
+      "type": "code",
+      "title": "scripts/qwen_sketch.py",
+      "path": "scripts/qwen_sketch.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "scripts/qwen_sketch.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-11",
+      "type": "code",
+      "title": "scripts/train_sketch_head.py",
+      "path": "scripts/train_sketch_head.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "scripts/train_sketch_head.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-12",
+      "type": "code",
+      "title": "scripts/cache_qwen_features.py",
+      "path": "scripts/cache_qwen_features.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "scripts/cache_qwen_features.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-13",
+      "type": "code",
+      "title": "scripts/infer_sketch_head.py",
+      "path": "scripts/infer_sketch_head.py",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "scripts/infer_sketch_head.py"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-14",
+      "type": "document",
+      "title": "results/P0_ABCD_rendered/run.json",
+      "path": "results/P0_ABCD_rendered/run.json",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_ABCD_rendered/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-15",
+      "type": "figure",
+      "title": "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png",
+      "path": "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-16",
+      "type": "document",
+      "title": "results/P0_D_dataset/manifest.json",
+      "path": "results/P0_D_dataset/manifest.json",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_D_dataset/manifest.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "D_sketch-17",
+      "type": "document",
+      "title": "REVIEW/00_project/tests_abcd.log",
+      "path": "REVIEW/00_project/tests_abcd.log",
+      "description": "实测软件证据",
+      "source_paths": [
+        "REVIEW/00_project/tests_abcd.log"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    }
+  ],
+  "metrics": [],
+  "user_checks": [],
+  "known_gaps": [
+    "Qwen 模型实际训练、原生生成与公开真实数据未运行",
+    "自动视觉关联、flow LoRA、GRPO 待实现",
+    "P0 硬编码 toy scenes 不构成外部模型对比"
+  ],
+  "change_log": [
+    "本轮新增 D，按用户授权自行检查，不要求逐项人工验收。"
+  ]
+}

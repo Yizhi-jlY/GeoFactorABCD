@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "geofactor-abc"
+version = "0.2.0"
+description = "Geometry-grounded metric object reconstruction with Qwen evidence: A/B/C lines"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Yizhi-jlY" }]
+dependencies = [
+  "numpy>=1.24",
+  "scipy>=1.10",
+  "pillow>=10.0",
+  "opencv-python-headless>=4.8",
+]
+
+[project.optional-dependencies]
+gpu = ["torch>=2.4", "transformers>=4.57", "peft>=0.13", "accelerate>=0.34", "datasets>=2.20"]
+dev = ["pytest>=8.0"]
+serve = ["fastapi>=0.110", "uvicorn>=0.29"]
+
+[project.scripts]
+geofactor-run = "geofactor.run:main"
+
+[tool.setuptools.packages.find]
+include = ["geofactor*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

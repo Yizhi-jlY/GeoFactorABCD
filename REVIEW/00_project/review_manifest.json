@@ -1,0 +1,436 @@
+{
+  "schema_version": "1.0",
+  "project_id": "GeoFactorABCD",
+  "task_id": "00_project",
+  "title": "ABCD 总体研究计划与自验",
+  "task_type": "other",
+  "created_at": "2026-11-30T00:00:00+08:00",
+  "updated_at": "2026-11-30T10:00:00+08:00",
+  "status": "READY_FOR_REVIEW",
+  "summary": "四线研究方案、可执行 CPU 核心、D 像素标注与 ABC 集成；未运行 GPU 和正式 benchmark。",
+  "tags": [
+    "A",
+    "B",
+    "C",
+    "D"
+  ],
+  "review_index": "REVIEW/00_project/INDEX.md",
+  "artifacts": [
+    {
+      "artifact_id": "00_project-0",
+      "type": "document",
+      "title": "docs/00_研究计划.md",
+      "path": "docs/00_研究计划.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/00_研究计划.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-1",
+      "type": "document",
+      "title": "docs/04_文献与Baseline.md",
+      "path": "docs/04_文献与Baseline.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/04_文献与Baseline.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-2",
+      "type": "document",
+      "title": "docs/05_数据与协议.md",
+      "path": "docs/05_数据与协议.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/05_数据与协议.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-3",
+      "type": "document",
+      "title": "docs/06_代码框架与接口.md",
+      "path": "docs/06_代码框架与接口.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/06_代码框架与接口.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-4",
+      "type": "document",
+      "title": "docs/07_实验矩阵.md",
+      "path": "docs/07_实验矩阵.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/07_实验矩阵.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-5",
+      "type": "document",
+      "title": "docs/08_论文与交接.md",
+      "path": "docs/08_论文与交接.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/08_论文与交接.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-6",
+      "type": "document",
+      "title": "REVIEW/00_project/data_audit.json",
+      "path": "REVIEW/00_project/data_audit.json",
+      "description": "真实运行/审计记录",
+      "source_paths": [
+        "REVIEW/00_project/data_audit.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "文件存在；运行或审计来源"
+      ]
+    },
+    {
+      "artifact_id": "00_project-7",
+      "type": "log",
+      "title": "REVIEW/00_project/tests.log",
+      "path": "REVIEW/00_project/tests.log",
+      "description": "真实运行/审计记录",
+      "source_paths": [
+        "REVIEW/00_project/tests.log"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "文件存在；运行或审计来源"
+      ]
+    },
+    {
+      "artifact_id": "00_project-8",
+      "type": "document",
+      "title": "REVIEW/00_project/P0报告.md",
+      "path": "REVIEW/00_project/P0报告.md",
+      "description": "真实运行/审计记录",
+      "source_paths": [
+        "REVIEW/00_project/P0报告.md"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "文件存在；运行或审计来源"
+      ]
+    },
+    {
+      "artifact_id": "00_project-9",
+      "type": "document",
+      "title": "results/P0_synthetic/run.json",
+      "path": "results/P0_synthetic/run.json",
+      "description": "真实运行/审计记录",
+      "source_paths": [
+        "results/P0_synthetic/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "文件存在；运行或审计来源"
+      ]
+    },
+    {
+      "artifact_id": "00_project-10",
+      "type": "document",
+      "title": "results/P0_verified/run.json",
+      "path": "results/P0_verified/run.json",
+      "description": "真实运行/审计记录",
+      "source_paths": [
+        "results/P0_verified/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "文件存在；运行或审计来源"
+      ]
+    },
+    {
+      "artifact_id": "00_project-11",
+      "type": "document",
+      "title": "configs/matrix.csv",
+      "path": "configs/matrix.csv",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "configs/matrix.csv"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "00_project-12",
+      "type": "document",
+      "title": "docs/AI_HANDOFF.md",
+      "path": "docs/AI_HANDOFF.md",
+      "description": "研究方案或实现；见文档边界",
+      "source_paths": [
+        "docs/AI_HANDOFF.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "文件存在；完整研究机制/外部模型未完全验证"
+      ]
+    },
+    {
+      "artifact_id": "extra-9",
+      "title": "docs/09_原文复现任务书.md",
+      "path": "docs/09_原文复现任务书.md",
+      "type": "document",
+      "description": "P0派生图/日志或计划",
+      "source_paths": [
+        "docs/09_原文复现任务书.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "file exists"
+      ]
+    },
+    {
+      "artifact_id": "extra-visual",
+      "title": "REVIEW/00_project/P0_visual.png",
+      "path": "REVIEW/00_project/P0_visual.png",
+      "type": "figure",
+      "description": "P0派生图/日志或计划",
+      "source_paths": [
+        "results/P0_verified/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "generated from real local run"
+      ]
+    },
+    {
+      "artifact_id": "extra-dash",
+      "title": "REVIEW/00_project/dashboard_check.log",
+      "path": "REVIEW/00_project/dashboard_check.log",
+      "type": "test_report",
+      "description": "P0派生图/日志或计划",
+      "source_paths": [
+        "REVIEW/00_project/dashboard_check.log"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "file exists"
+      ]
+    },
+    {
+      "artifact_id": "extra-p1",
+      "title": "configs/p1_proposed.json",
+      "path": "configs/p1_proposed.json",
+      "type": "document",
+      "description": "P0派生图/日志或计划",
+      "source_paths": [
+        "configs/p1_proposed.json"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "file exists"
+      ]
+    },
+    {
+      "artifact_id": "00_project-17",
+      "type": "document",
+      "title": "docs/10_D_几何标注生成.md",
+      "path": "docs/10_D_几何标注生成.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/10_D_几何标注生成.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "00_project-18",
+      "type": "document",
+      "title": "docs/11_D_文献与Baseline.md",
+      "path": "docs/11_D_文献与Baseline.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/11_D_文献与Baseline.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "00_project-19",
+      "type": "document",
+      "title": "docs/12_D_训练与实验任务书.md",
+      "path": "docs/12_D_训练与实验任务书.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/12_D_训练与实验任务书.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "00_project-20",
+      "type": "document",
+      "title": "docs/13_ABCD_统一四线实施与验收.md",
+      "path": "docs/13_ABCD_统一四线实施与验收.md",
+      "description": "设计或部分实现，正式训练未验",
+      "source_paths": [
+        "docs/13_ABCD_统一四线实施与验收.md"
+      ],
+      "verified": false,
+      "verification_status": "PARTIAL",
+      "checks": [
+        "本地文件存在；外部权重或正式实验未验"
+      ]
+    },
+    {
+      "artifact_id": "00_project-21",
+      "type": "document",
+      "title": "results/P0_ABCD_rendered/run.json",
+      "path": "results/P0_ABCD_rendered/run.json",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_ABCD_rendered/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "00_project-22",
+      "type": "document",
+      "title": "results/P0_ABCD_regression/run.json",
+      "path": "results/P0_ABCD_regression/run.json",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_ABCD_regression/run.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "00_project-23",
+      "type": "document",
+      "title": "REVIEW/00_project/tests_abcd.log",
+      "path": "REVIEW/00_project/tests_abcd.log",
+      "description": "实测软件证据",
+      "source_paths": [
+        "REVIEW/00_project/tests_abcd.log"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "00_project-24",
+      "type": "document",
+      "title": "REVIEW/00_project/dashboard_abcd_check.log",
+      "path": "REVIEW/00_project/dashboard_abcd_check.log",
+      "description": "实测软件证据",
+      "source_paths": [
+        "REVIEW/00_project/dashboard_abcd_check.log"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "00_project-25",
+      "type": "document",
+      "title": "results/P0_D_dataset/manifest.json",
+      "path": "results/P0_D_dataset/manifest.json",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_D_dataset/manifest.json"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    },
+    {
+      "artifact_id": "00_project-26",
+      "type": "figure",
+      "title": "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png",
+      "path": "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png",
+      "description": "实测软件证据",
+      "source_paths": [
+        "results/P0_ABCD_rendered/oracle_renderer/v0_overlay.png"
+      ],
+      "verified": true,
+      "verification_status": "VERIFIED",
+      "checks": [
+        "本地文件存在；CPU测试/运行/审计"
+      ]
+    }
+  ],
+  "metrics": [],
+  "user_checks": [],
+  "known_gaps": [
+    "公开数据 GT 待准备，正式复现/训练尚未执行",
+    "部分原文完整表图未取得，已标 NOT_REPORTED",
+    "D 外部 GPU 生成/训练、真实标签与语义关联仍需完成",
+    "P0 synthetic 不构成学术性能证明"
+  ],
+  "change_log": [
+    "Initial project delivery; user waived individual manual checks."
+  ]
+}

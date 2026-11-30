@@ -1,0 +1,3 @@
+# Scene manifest（真实数据的桥接）
+参考 examples/p0_scene.json 的 objects/views/factors。真实预处理 manifest 另有 perception 数组，每项 {'view':'v0','object':'o1','mask':'perception/v0/mask_0_0.npy','lines':'perception/v0/perception.json','role':'candidate'}；mask 是原图像素 H×W，lines Nx4 xyxy，mask id 与全局 instance id 的对应来源必须记录。objects.q 初值可由 aligned cloud visible extent 得到（只是下界/先验）；views.pose/K 必须从预测器或真实标定转换、标 source。plan 尺度与 floor constraints 放原 factors。
+运行 python scripts/assemble_scene.py manifest.json assembled.json --root /local/data；它只生成基于 mask 重叠与投影线距离的候选，不保证对应正确。candidate alternatives 为预定义不同 cuboid edge；Qwen label 选择其一，B 选证据，C 修订。guard/test set 由独立视角真实标注生成，不应由同候选策略随意挑容易点。源数据过滤不等于真值。

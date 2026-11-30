@@ -1,0 +1,1312 @@
+{
+  "status": "P0_SYNTHETIC_RENDERED_NOT_MODEL",
+  "seed": 42,
+  "annotation_metrics": [
+    {
+      "variant": "oracle_renderer",
+      "view": "v0",
+      "n_gt_visible": 10,
+      "n_pred_visible": 10,
+      "matched": 10,
+      "point_mae_px": 0.0,
+      "pck_recall_all_gt": 1.0,
+      "pck_precision": 1.0,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 15,
+      "edge_n_pred": 15,
+      "edge_endpoint_mae_px": 0.0,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.013772786458333333
+    },
+    {
+      "variant": "oracle_renderer",
+      "view": "v1",
+      "n_gt_visible": 13,
+      "n_pred_visible": 13,
+      "matched": 13,
+      "point_mae_px": 0.0,
+      "pck_recall_all_gt": 1.0,
+      "pck_precision": 1.0,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 22,
+      "edge_n_pred": 22,
+      "edge_endpoint_mae_px": 0.0,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.019212239583333332
+    },
+    {
+      "variant": "noisy",
+      "view": "v0",
+      "n_gt_visible": 10,
+      "n_pred_visible": 10,
+      "matched": 10,
+      "point_mae_px": 3.198825362503327,
+      "pck_recall_all_gt": 0.9,
+      "pck_precision": 0.9,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 15,
+      "edge_n_pred": 15,
+      "edge_endpoint_mae_px": 2.91249802114131,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.013893229166666667
+    },
+    {
+      "variant": "noisy",
+      "view": "v1",
+      "n_gt_visible": 13,
+      "n_pred_visible": 13,
+      "matched": 13,
+      "point_mae_px": 3.071664213226683,
+      "pck_recall_all_gt": 0.7692307692307693,
+      "pck_precision": 0.7692307692307693,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 22,
+      "edge_n_pred": 22,
+      "edge_endpoint_mae_px": 3.8730551643124715,
+      "edge_recall": 0.8181818181818182,
+      "edge_precision": 0.8181818181818182,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.019501953125
+    },
+    {
+      "variant": "corrupt",
+      "view": "v0",
+      "n_gt_visible": 10,
+      "n_pred_visible": 10,
+      "matched": 10,
+      "point_mae_px": 82.8358581217001,
+      "pck_recall_all_gt": 0.5,
+      "pck_precision": 0.5,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 15,
+      "edge_n_pred": 15,
+      "edge_endpoint_mae_px": 2.91249802114131,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.013893229166666667
+    },
+    {
+      "variant": "corrupt",
+      "view": "v1",
+      "n_gt_visible": 13,
+      "n_pred_visible": 13,
+      "matched": 13,
+      "point_mae_px": 59.17108999225907,
+      "pck_recall_all_gt": 0.5384615384615384,
+      "pck_precision": 0.5384615384615384,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 22,
+      "edge_n_pred": 22,
+      "edge_endpoint_mae_px": 3.8730551643124715,
+      "edge_recall": 0.8181818181818182,
+      "edge_precision": 0.8181818181818182,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.019501953125
+    },
+    {
+      "variant": "verified_corrupt",
+      "view": "v0",
+      "n_gt_visible": 10,
+      "n_pred_visible": 10,
+      "matched": 10,
+      "point_mae_px": 82.8358581217001,
+      "pck_recall_all_gt": 0.5,
+      "pck_precision": 0.5,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 15,
+      "edge_n_pred": 15,
+      "edge_endpoint_mae_px": 2.91249802114131,
+      "edge_recall": 1.0,
+      "edge_precision": 1.0,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.013893229166666667
+    },
+    {
+      "variant": "verified_corrupt",
+      "view": "v1",
+      "n_gt_visible": 13,
+      "n_pred_visible": 13,
+      "matched": 13,
+      "point_mae_px": 59.17108999225907,
+      "pck_recall_all_gt": 0.5384615384615384,
+      "pck_precision": 0.5384615384615384,
+      "false_visible": 0,
+      "missing_visible": 0,
+      "edge_n_gt": 22,
+      "edge_n_pred": 22,
+      "edge_endpoint_mae_px": 3.8730551643124715,
+      "edge_recall": 0.8181818181818182,
+      "edge_precision": 0.8181818181818182,
+      "off_mark_mae": 0.0,
+      "off_mark_changed_fraction": 0.0,
+      "marked_fraction": 0.019501953125
+    }
+  ],
+  "records": [
+    {
+      "variant": "oracle_renderer",
+      "method": "B",
+      "scene_id": "rendered-test-42",
+      "solver_success": true,
+      "fit_count": 22,
+      "fit_ids": [
+        "floor:o0",
+        "plan:o0",
+        "floor:o1",
+        "plan:o1",
+        "cam:v0",
+        "cam:v1",
+        "cam:v2",
+        "cam:v3",
+        "D:v1:o1:pixel:5",
+        "D:v1:o0:pixel:5",
+        "D:v1:o0:pixel:6",
+        "D:v1:o0:pixel:3",
+        "D:v1:o1:pixel:7",
+        "D:v1:o1:pixel:4",
+        "D:v1:o1:pixel:1",
+        "D:v1:o0:pixel:4",
+        "D:v1:o0:pixel:0",
+        "D:v1:o1:pixel:6",
+        "D:v1:o0:pixel:7",
+        "D:v1:o1:pixel:0",
+        "D:v1:o0:pixel:1",
+        "D:v0:o0:pixel:1"
+      ],
+      "selection_trace": [
+        {
+          "factor_id": "D:v1:o1:pixel:5",
+          "gain_per_cost": 27.516488601227707,
+          "budget_left": 13
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:5",
+          "gain_per_cost": 28.819769966771833,
+          "budget_left": 12
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:6",
+          "gain_per_cost": 2.366930679770327,
+          "budget_left": 11
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:3",
+          "gain_per_cost": 1.4643529509074398,
+          "budget_left": 10
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:7",
+          "gain_per_cost": 0.7682288532706494,
+          "budget_left": 9
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:4",
+          "gain_per_cost": 0.7178288634256944,
+          "budget_left": 8
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:1",
+          "gain_per_cost": 0.5300734656215553,
+          "budget_left": 7
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:4",
+          "gain_per_cost": 0.5171510540390543,
+          "budget_left": 6
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:0",
+          "gain_per_cost": 0.3803346160732417,
+          "budget_left": 5
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:6",
+          "gain_per_cost": 0.35856084120234755,
+          "budget_left": 4
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:7",
+          "gain_per_cost": 0.2823354157198352,
+          "budget_left": 3
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:0",
+          "gain_per_cost": 0.24549922613804398,
+          "budget_left": 2
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:1",
+          "gain_per_cost": 0.2319432183559229,
+          "budget_left": 1
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:1",
+          "gain_per_cost": 0.13747406030868348,
+          "budget_left": 0
+        }
+      ],
+      "feedback_trace": [],
+      "choices": {},
+      "predictions": [
+        {
+          "id": "o0",
+          "category": "cabinet",
+          "center_m": [
+            -0.7172450559452169,
+            0.007858780076695125,
+            0.6123830714806172
+          ],
+          "size_m": [
+            1.3326419168469357,
+            0.7349519697209351,
+            1.2233691901780779
+          ],
+          "yaw_rad": 0.1897108089494111
+        },
+        {
+          "id": "o1",
+          "category": "refrigerator",
+          "center_m": [
+            0.8515717017249517,
+            0.22358544149416065,
+            0.9443146087672646
+          ],
+          "size_m": [
+            0.8546281782562959,
+            0.5659951491265537,
+            1.8844857938207178
+          ],
+          "yaw_rad": -0.2066859653179586
+        }
+      ],
+      "uncertainty": {
+        "rank": 2,
+        "target_dimension": 6,
+        "eigenvalues": [
+          -4.547473508864641e-13,
+          -2.2737367544323206e-13,
+          -1.4210854715202004e-13,
+          1.4210854715202004e-14,
+          484.301055298282,
+          1190.1823218799402
+        ],
+        "local_intervals_95_m": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "identifiable": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "note": "local linearized measurement-only intervals, not calibrated coverage"
+      },
+      "test_loss": 0.20909956878849265,
+      "metrics": {
+        "n_gt": 2,
+        "n_matched": 2,
+        "coverage": 1.0,
+        "mape": 0.006129047935401199,
+        "within_10pct_all_gt": 1.0,
+        "rows": [
+          {
+            "id": "o0",
+            "abs_cm": [
+              2.0091601361550637,
+              0.1295679223276558,
+              0.5031876607321628
+            ],
+            "relative": [
+              0.014852593723085433,
+              0.0017598415765871418,
+              0.004130117785339746
+            ],
+            "pred_m": [
+              1.3326419168469357,
+              0.7349519697209351,
+              1.2233691901780779
+            ],
+            "gt_m": [
+              1.3527335182084863,
+              0.7362476489442117,
+              1.2183373135707563
+            ]
+          },
+          {
+            "id": "o1",
+            "abs_cm": [
+              0.7259851282048535,
+              0.39130983321249424,
+              0.09472702394763832
+            ],
+            "relative": [
+              0.008567527308899724,
+              0.006961792013451229,
+              0.000502415205043917
+            ],
+            "pred_m": [
+              0.8546281782562959,
+              0.5659951491265537,
+              1.8844857938207178
+            ],
+            "gt_m": [
+              0.8473683269742474,
+              0.5620820507944287,
+              1.8854330640601942
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "noisy",
+      "method": "B",
+      "scene_id": "rendered-test-42",
+      "solver_success": true,
+      "fit_count": 22,
+      "fit_ids": [
+        "floor:o0",
+        "plan:o0",
+        "floor:o1",
+        "plan:o1",
+        "cam:v0",
+        "cam:v1",
+        "cam:v2",
+        "cam:v3",
+        "D:v1:o1:pixel:5",
+        "D:v1:o0:pixel:5",
+        "D:v1:o0:pixel:6",
+        "D:v1:o0:pixel:3",
+        "D:v1:o1:pixel:7",
+        "D:v1:o1:pixel:4",
+        "D:v1:o1:pixel:1",
+        "D:v1:o0:pixel:4",
+        "D:v1:o1:pixel:6",
+        "D:v1:o0:pixel:1",
+        "D:v1:o0:pixel:0",
+        "D:v1:o0:pixel:7",
+        "D:v1:o1:pixel:0",
+        "D:v0:o0:pixel:1"
+      ],
+      "selection_trace": [
+        {
+          "factor_id": "D:v1:o1:pixel:5",
+          "gain_per_cost": 27.46474132956854,
+          "budget_left": 13
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:5",
+          "gain_per_cost": 28.749057079462677,
+          "budget_left": 12
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:6",
+          "gain_per_cost": 2.1849621916763837,
+          "budget_left": 11
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:3",
+          "gain_per_cost": 1.468767547985344,
+          "budget_left": 10
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:7",
+          "gain_per_cost": 0.6942388716514643,
+          "budget_left": 9
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:4",
+          "gain_per_cost": 0.7101268248131802,
+          "budget_left": 8
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:1",
+          "gain_per_cost": 0.540779644357734,
+          "budget_left": 7
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:4",
+          "gain_per_cost": 0.5066145320260844,
+          "budget_left": 6
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:6",
+          "gain_per_cost": 0.3721809227126087,
+          "budget_left": 5
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:1",
+          "gain_per_cost": 0.3491689467451451,
+          "budget_left": 4
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:0",
+          "gain_per_cost": 0.2790951484436448,
+          "budget_left": 3
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:7",
+          "gain_per_cost": 0.2731056898825628,
+          "budget_left": 2
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:0",
+          "gain_per_cost": 0.23986268547851353,
+          "budget_left": 1
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:1",
+          "gain_per_cost": 0.1460271535201798,
+          "budget_left": 0
+        }
+      ],
+      "feedback_trace": [],
+      "choices": {},
+      "predictions": [
+        {
+          "id": "o0",
+          "category": "cabinet",
+          "center_m": [
+            -0.7192245356029023,
+            0.002267373741037149,
+            0.6067120830623667
+          ],
+          "size_m": [
+            1.3376808052573979,
+            0.726758526997252,
+            1.2162436313026546
+          ],
+          "yaw_rad": 0.19751678318932653
+        },
+        {
+          "id": "o1",
+          "category": "refrigerator",
+          "center_m": [
+            0.8571028697612147,
+            0.22880530533308388,
+            0.938847711096549
+          ],
+          "size_m": [
+            0.8459318920446802,
+            0.5752722886436458,
+            1.8709272712976346
+          ],
+          "yaw_rad": -0.22026931953367776
+        }
+      ],
+      "uncertainty": {
+        "rank": 2,
+        "target_dimension": 6,
+        "eigenvalues": [
+          -2.2737367544323206e-13,
+          -1.1368683772161603e-13,
+          0.0,
+          1.4210854715202004e-14,
+          475.16973117858015,
+          1201.565938048845
+        ],
+        "local_intervals_95_m": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "identifiable": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "note": "local linearized measurement-only intervals, not calibrated coverage"
+      },
+      "test_loss": 0.13540418048223893,
+      "metrics": {
+        "n_gt": 2,
+        "n_matched": 2,
+        "coverage": 1.0,
+        "mape": 0.009765021059590942,
+        "within_10pct_all_gt": 1.0,
+        "rows": [
+          {
+            "id": "o0",
+            "abs_cm": [
+              1.5052712951088454,
+              0.9489121946959722,
+              0.2093682268101693
+            ],
+            "relative": [
+              0.011127626209058343,
+              0.01288849201836806,
+              0.0017184750436358529
+            ],
+            "pred_m": [
+              1.3376808052573979,
+              0.726758526997252,
+              1.2162436313026546
+            ],
+            "gt_m": [
+              1.3527335182084863,
+              0.7362476489442117,
+              1.2183373135707563
+            ]
+          },
+          {
+            "id": "o1",
+            "abs_cm": [
+              0.1436434929567132,
+              1.3190237849217024,
+              1.4505792762559588
+            ],
+            "relative": [
+              0.0016951718442159652,
+              0.023466748014056602,
+              0.007693613228210831
+            ],
+            "pred_m": [
+              0.8459318920446802,
+              0.5752722886436458,
+              1.8709272712976346
+            ],
+            "gt_m": [
+              0.8473683269742474,
+              0.5620820507944287,
+              1.8854330640601942
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "corrupt",
+      "method": "B",
+      "scene_id": "rendered-test-42",
+      "solver_success": true,
+      "fit_count": 22,
+      "fit_ids": [
+        "floor:o0",
+        "plan:o0",
+        "floor:o1",
+        "plan:o1",
+        "cam:v0",
+        "cam:v1",
+        "cam:v2",
+        "cam:v3",
+        "D:v1:o1:pixel:5",
+        "D:v1:o0:pixel:5",
+        "D:v1:o0:pixel:6",
+        "D:v1:o0:pixel:3",
+        "D:v1:o1:pixel:7",
+        "D:v1:o1:pixel:4",
+        "D:v1:o0:pixel:4",
+        "D:v1:o1:pixel:1",
+        "D:v1:o1:pixel:6",
+        "D:v1:o0:pixel:7",
+        "D:v1:o0:pixel:0",
+        "D:v0:o1:pixel:5",
+        "D:v0:o0:pixel:5",
+        "D:v0:o0:pixel:1"
+      ],
+      "selection_trace": [
+        {
+          "factor_id": "D:v1:o1:pixel:5",
+          "gain_per_cost": 27.46474132956854,
+          "budget_left": 13
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:5",
+          "gain_per_cost": 28.749057079462677,
+          "budget_left": 12
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:6",
+          "gain_per_cost": 2.1849621916763837,
+          "budget_left": 11
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:3",
+          "gain_per_cost": 1.468767547985344,
+          "budget_left": 10
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:7",
+          "gain_per_cost": 0.6942388716514643,
+          "budget_left": 9
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:4",
+          "gain_per_cost": 0.7101268248131802,
+          "budget_left": 8
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:4",
+          "gain_per_cost": 0.5173198988050487,
+          "budget_left": 7
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:1",
+          "gain_per_cost": 0.3616379624170989,
+          "budget_left": 6
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:6",
+          "gain_per_cost": 0.3553245336234525,
+          "budget_left": 5
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:7",
+          "gain_per_cost": 0.26690968766628487,
+          "budget_left": 4
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:0",
+          "gain_per_cost": 0.2629313541952101,
+          "budget_left": 3
+        },
+        {
+          "factor_id": "D:v0:o1:pixel:5",
+          "gain_per_cost": 0.14490920523202533,
+          "budget_left": 2
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:5",
+          "gain_per_cost": 0.30980456957576763,
+          "budget_left": 1
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:1",
+          "gain_per_cost": 0.42531957639567963,
+          "budget_left": 0
+        }
+      ],
+      "feedback_trace": [],
+      "choices": {},
+      "predictions": [
+        {
+          "id": "o0",
+          "category": "cabinet",
+          "center_m": [
+            -0.7137855920143146,
+            0.006483406078165522,
+            0.5857572510089317
+          ],
+          "size_m": [
+            1.3430091093317833,
+            0.7282888665808842,
+            1.1650404249327753
+          ],
+          "yaw_rad": 0.2052102616175494
+        },
+        {
+          "id": "o1",
+          "category": "refrigerator",
+          "center_m": [
+            0.8543171481790726,
+            0.2253700986036518,
+            0.9118813862087545
+          ],
+          "size_m": [
+            0.8721372851452046,
+            0.5780245770386383,
+            1.8231251356915028
+          ],
+          "yaw_rad": -0.2023097953280596
+        }
+      ],
+      "uncertainty": {
+        "rank": 2,
+        "target_dimension": 6,
+        "eigenvalues": [
+          -2.842170943040401e-14,
+          1.4210854715202004e-14,
+          2.2737367544323206e-13,
+          4.547473508864641e-13,
+          504.3621244335769,
+          1211.4648721485405
+        ],
+        "local_intervals_95_m": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "identifiable": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "note": "local linearized measurement-only intervals, not calibrated coverage"
+      },
+      "test_loss": 0.9715512207261434,
+      "metrics": {
+        "n_gt": 2,
+        "n_matched": 2,
+        "coverage": 1.0,
+        "mape": 0.025397505790734843,
+        "within_10pct_all_gt": 1.0,
+        "rows": [
+          {
+            "id": "o0",
+            "abs_cm": [
+              0.9724408876703006,
+              0.7958782363327477,
+              5.329688863798099
+            ],
+            "relative": [
+              0.007188709931266934,
+              0.010809925674792265,
+              0.04374559331337898
+            ],
+            "pred_m": [
+              1.3430091093317833,
+              0.7282888665808842,
+              1.1650404249327753
+            ],
+            "gt_m": [
+              1.3527335182084863,
+              0.7362476489442117,
+              1.2183373135707563
+            ]
+          },
+          {
+            "id": "o1",
+            "abs_cm": [
+              2.4768958170957256,
+              1.5942526244209554,
+              6.230792836869137
+            ],
+            "relative": [
+              0.02923045077623018,
+              0.02836334343300395,
+              0.03304701161573675
+            ],
+            "pred_m": [
+              0.8721372851452046,
+              0.5780245770386383,
+              1.8231251356915028
+            ],
+            "gt_m": [
+              0.8473683269742474,
+              0.5620820507944287,
+              1.8854330640601942
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "verified_corrupt",
+      "method": "B",
+      "scene_id": "rendered-test-42",
+      "solver_success": true,
+      "fit_count": 22,
+      "fit_ids": [
+        "floor:o0",
+        "plan:o0",
+        "floor:o1",
+        "plan:o1",
+        "cam:v0",
+        "cam:v1",
+        "cam:v2",
+        "cam:v3",
+        "D:v1:o1:pixel:5",
+        "D:v1:o0:pixel:5",
+        "D:v1:o0:pixel:6",
+        "D:v1:o0:pixel:3",
+        "D:v1:o1:pixel:7",
+        "D:v1:o1:pixel:4",
+        "D:v1:o0:pixel:4",
+        "D:v1:o1:pixel:1",
+        "D:v1:o1:pixel:6",
+        "D:v1:o0:pixel:7",
+        "D:v1:o0:pixel:0",
+        "D:v0:o1:pixel:5",
+        "D:v0:o0:pixel:5",
+        "D:v0:o0:pixel:1"
+      ],
+      "selection_trace": [
+        {
+          "factor_id": "D:v1:o1:pixel:5",
+          "gain_per_cost": 27.46474132956854,
+          "budget_left": 13
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:5",
+          "gain_per_cost": 28.749057079462677,
+          "budget_left": 12
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:6",
+          "gain_per_cost": 2.1849621916763837,
+          "budget_left": 11
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:3",
+          "gain_per_cost": 1.468767547985344,
+          "budget_left": 10
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:7",
+          "gain_per_cost": 0.6942388716514643,
+          "budget_left": 9
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:4",
+          "gain_per_cost": 0.7101268248131802,
+          "budget_left": 8
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:4",
+          "gain_per_cost": 0.5173198988050487,
+          "budget_left": 7
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:1",
+          "gain_per_cost": 0.3616379624170989,
+          "budget_left": 6
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:6",
+          "gain_per_cost": 0.3553245336234525,
+          "budget_left": 5
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:7",
+          "gain_per_cost": 0.26690968766628487,
+          "budget_left": 4
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:0",
+          "gain_per_cost": 0.2629313541952101,
+          "budget_left": 3
+        },
+        {
+          "factor_id": "D:v0:o1:pixel:5",
+          "gain_per_cost": 0.14490920523202533,
+          "budget_left": 2
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:5",
+          "gain_per_cost": 0.30980456957576763,
+          "budget_left": 1
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:1",
+          "gain_per_cost": 0.42531957639567963,
+          "budget_left": 0
+        }
+      ],
+      "feedback_trace": [],
+      "choices": {},
+      "predictions": [
+        {
+          "id": "o0",
+          "category": "cabinet",
+          "center_m": [
+            -0.7137855920143146,
+            0.006483406078165522,
+            0.5857572510089317
+          ],
+          "size_m": [
+            1.3430091093317833,
+            0.7282888665808842,
+            1.1650404249327753
+          ],
+          "yaw_rad": 0.2052102616175494
+        },
+        {
+          "id": "o1",
+          "category": "refrigerator",
+          "center_m": [
+            0.8543171481790726,
+            0.2253700986036518,
+            0.9118813862087545
+          ],
+          "size_m": [
+            0.8721372851452046,
+            0.5780245770386383,
+            1.8231251356915028
+          ],
+          "yaw_rad": -0.2023097953280596
+        }
+      ],
+      "uncertainty": {
+        "rank": 2,
+        "target_dimension": 6,
+        "eigenvalues": [
+          -2.842170943040401e-14,
+          1.4210854715202004e-14,
+          2.2737367544323206e-13,
+          4.547473508864641e-13,
+          504.3621244335769,
+          1211.4648721485405
+        ],
+        "local_intervals_95_m": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "identifiable": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "note": "local linearized measurement-only intervals, not calibrated coverage"
+      },
+      "test_loss": 0.9715512207261434,
+      "metrics": {
+        "n_gt": 2,
+        "n_matched": 2,
+        "coverage": 1.0,
+        "mape": 0.025397505790734843,
+        "within_10pct_all_gt": 1.0,
+        "rows": [
+          {
+            "id": "o0",
+            "abs_cm": [
+              0.9724408876703006,
+              0.7958782363327477,
+              5.329688863798099
+            ],
+            "relative": [
+              0.007188709931266934,
+              0.010809925674792265,
+              0.04374559331337898
+            ],
+            "pred_m": [
+              1.3430091093317833,
+              0.7282888665808842,
+              1.1650404249327753
+            ],
+            "gt_m": [
+              1.3527335182084863,
+              0.7362476489442117,
+              1.2183373135707563
+            ]
+          },
+          {
+            "id": "o1",
+            "abs_cm": [
+              2.4768958170957256,
+              1.5942526244209554,
+              6.230792836869137
+            ],
+            "relative": [
+              0.02923045077623018,
+              0.02836334343300395,
+              0.03304701161573675
+            ],
+            "pred_m": [
+              0.8721372851452046,
+              0.5780245770386383,
+              1.8231251356915028
+            ],
+            "gt_m": [
+              0.8473683269742474,
+              0.5620820507944287,
+              1.8854330640601942
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "variant": "verified_corrupt",
+      "method": "C",
+      "scene_id": "rendered-test-42",
+      "solver_success": true,
+      "fit_count": 22,
+      "fit_ids": [
+        "floor:o0",
+        "plan:o0",
+        "floor:o1",
+        "plan:o1",
+        "cam:v0",
+        "cam:v1",
+        "cam:v2",
+        "cam:v3",
+        "D:v1:o1:pixel:5",
+        "D:v1:o0:pixel:5",
+        "D:v1:o0:pixel:6",
+        "D:v1:o0:pixel:3",
+        "D:v1:o1:pixel:7",
+        "D:v1:o1:pixel:4",
+        "D:v1:o0:pixel:4",
+        "D:v1:o1:pixel:1",
+        "D:v1:o1:pixel:6",
+        "D:v1:o0:pixel:7",
+        "D:v1:o0:pixel:0",
+        "D:v0:o1:pixel:5",
+        "D:v0:o0:pixel:5",
+        "D:v0:o0:pixel:1"
+      ],
+      "selection_trace": [
+        {
+          "factor_id": "D:v1:o1:pixel:5",
+          "gain_per_cost": 27.46474132956854,
+          "budget_left": 13
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:5",
+          "gain_per_cost": 28.749057079462677,
+          "budget_left": 12
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:6",
+          "gain_per_cost": 2.1849621916763837,
+          "budget_left": 11
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:3",
+          "gain_per_cost": 1.468767547985344,
+          "budget_left": 10
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:7",
+          "gain_per_cost": 0.6942388716514643,
+          "budget_left": 9
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:4",
+          "gain_per_cost": 0.7101268248131802,
+          "budget_left": 8
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:4",
+          "gain_per_cost": 0.5173198988050487,
+          "budget_left": 7
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:1",
+          "gain_per_cost": 0.3616379624170989,
+          "budget_left": 6
+        },
+        {
+          "factor_id": "D:v1:o1:pixel:6",
+          "gain_per_cost": 0.3553245336234525,
+          "budget_left": 5
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:7",
+          "gain_per_cost": 0.26690968766628487,
+          "budget_left": 4
+        },
+        {
+          "factor_id": "D:v1:o0:pixel:0",
+          "gain_per_cost": 0.2629313541952101,
+          "budget_left": 3
+        },
+        {
+          "factor_id": "D:v0:o1:pixel:5",
+          "gain_per_cost": 0.14490920523202533,
+          "budget_left": 2
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:5",
+          "gain_per_cost": 0.30980456957576763,
+          "budget_left": 1
+        },
+        {
+          "factor_id": "D:v0:o0:pixel:1",
+          "gain_per_cost": 0.42531957639567963,
+          "budget_left": 0
+        }
+      ],
+      "feedback_trace": [
+        {
+          "round": 0,
+          "factor": "D:v1:o1:pixel:1",
+          "alternative": 0,
+          "train_before": 3.171716994325752,
+          "guard_before": 0.7168576612313101,
+          "train_after": 1.7641869400917571,
+          "guard_after": 0.5032714723087935,
+          "accepted": true
+        },
+        {
+          "round": 1,
+          "factor": "D:v0:o0:pixel:1",
+          "alternative": 0,
+          "train_before": 1.7641869400917571,
+          "guard_before": 0.5032714723087935,
+          "train_after": 0.8056652491117036,
+          "guard_after": 0.23471471138383887,
+          "accepted": true
+        }
+      ],
+      "choices": {
+        "D:v1:o1:pixel:1": {
+          "corners": [
+            0
+          ]
+        },
+        "D:v0:o0:pixel:1": {
+          "corners": [
+            0
+          ]
+        }
+      },
+      "predictions": [
+        {
+          "id": "o0",
+          "category": "cabinet",
+          "center_m": [
+            -0.720273663628658,
+            0.0014876891766225926,
+            0.5959610529847936
+          ],
+          "size_m": [
+            1.3654629584273037,
+            0.7355538831585615,
+            1.1820298667804927
+          ],
+          "yaw_rad": 0.1979315754262671
+        },
+        {
+          "id": "o1",
+          "category": "refrigerator",
+          "center_m": [
+            0.8589885776342625,
+            0.22770237941040725,
+            0.923151836457703
+          ],
+          "size_m": [
+            0.8557851506846991,
+            0.5749017897760238,
+            1.8464669679197059
+          ],
+          "yaw_rad": -0.2117387340576069
+        }
+      ],
+      "uncertainty": {
+        "rank": 2,
+        "target_dimension": 6,
+        "eigenvalues": [
+          0.0,
+          0.0,
+          0.0,
+          1.4210854715202004e-14,
+          485.92598629053214,
+          1253.4603222112319
+        ],
+        "local_intervals_95_m": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "identifiable": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "note": "local linearized measurement-only intervals, not calibrated coverage"
+      },
+      "test_loss": 0.37518879377152187,
+      "metrics": {
+        "n_gt": 2,
+        "n_matched": 2,
+        "coverage": 1.0,
+        "mape": 0.015593448381543633,
+        "within_10pct_all_gt": 1.0,
+        "rows": [
+          {
+            "id": "o0",
+            "abs_cm": [
+              1.272944021881739,
+              0.06937657856501689,
+              3.6307446790263542
+            ],
+            "relative": [
+              0.009410161016543614,
+              0.0009422994920867152,
+              0.02980081656027762
+            ],
+            "pred_m": [
+              1.3654629584273037,
+              0.7355538831585615,
+              1.1820298667804927
+            ],
+            "gt_m": [
+              1.3527335182084863,
+              0.7362476489442117,
+              1.2183373135707563
+            ]
+          },
+          {
+            "id": "o1",
+            "abs_cm": [
+              0.8416823710451715,
+              1.2819738981595052,
+              3.8966096140488293
+            ],
+            "relative": [
+              0.009932898649287742,
+              0.022807593595056175,
+              0.020666920976009927
+            ],
+            "pred_m": [
+              0.8557851506846991,
+              0.5749017897760238,
+              1.8464669679197059
+            ],
+            "gt_m": [
+              0.8473683269742474,
+              0.5620820507944287,
+              1.8854330640601942
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "elapsed_s": 3.3858559131622314,
+  "scene_sha256": "ec3bdced30c67c540a35dc4c1f5baad3a9057cd97263c358e152da1d20dca549"
+}

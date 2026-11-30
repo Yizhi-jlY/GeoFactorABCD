@@ -1,0 +1,26 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.cache/
+.pytest_cache/
+.ipynb_checkpoints/
+results/**/overlay_*/
+results/**/*.png
+!results/**/frame.png
+data/
+datasets/
+models/
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# GitHub Actions needs a token with workflow scope; enable manually
+.github/
+
+# GitHub Actions needs a token with workflow scope; enable manually
+.github/

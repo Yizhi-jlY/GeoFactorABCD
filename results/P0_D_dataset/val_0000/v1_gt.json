@@ -1,0 +1,598 @@
+{
+  "view_id": "v1",
+  "width": 640,
+  "height": 480,
+  "coordinate_system": "original_pixel_xy",
+  "objects": [
+    {
+      "id": "o0",
+      "points": [
+        {
+          "corner": 0,
+          "visibility": "visible",
+          "xy": [
+            191.61118471947378,
+            297.55611807916415
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 1,
+          "visibility": "visible",
+          "xy": [
+            184.79704751875386,
+            201.78165162173036
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 2,
+          "visibility": "occluded",
+          "xy": null,
+          "confidence": 1.0
+        },
+        {
+          "corner": 3,
+          "visibility": "visible",
+          "xy": [
+            245.21903118916543,
+            189.62166249788638
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 4,
+          "visibility": "visible",
+          "xy": [
+            293.7405664996138,
+            332.38003379406587
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 5,
+          "visibility": "visible",
+          "xy": [
+            292.11874450096144,
+            221.40073562179455
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 6,
+          "visibility": "visible",
+          "xy": [
+            346.6093860815847,
+            302.88756837955776
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 7,
+          "visibility": "visible",
+          "xy": [
+            348.0936806140213,
+            204.76208774178326
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "edges": [
+        {
+          "corners": [
+            0,
+            1
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              191.61118471947378,
+              297.55611807916415
+            ],
+            [
+              184.79704751875386,
+              201.78165162173036
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            0,
+            2
+          ],
+          "axis": "width",
+          "visibility": "partial",
+          "segment": [
+            [
+              191.61118471947378,
+              297.55611807916415
+            ],
+            [
+              195.57029671660385,
+              296.0334631252309
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            0,
+            4
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              191.61118471947378,
+              297.55611807916415
+            ],
+            [
+              293.7405664996138,
+              332.38003379406587
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            1,
+            3
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              184.79704751875386,
+              201.78165162173036
+            ],
+            [
+              245.21903118916543,
+              189.62166249788638
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            1,
+            5
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              184.79704751875386,
+              201.78165162173036
+            ],
+            [
+              292.11874450096144,
+              221.40073562179455
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            2,
+            3
+          ],
+          "axis": "height",
+          "visibility": "occluded",
+          "segment": null,
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            2,
+            6
+          ],
+          "axis": "length",
+          "visibility": "partial",
+          "segment": [
+            [
+              343.1033144506666,
+              301.9134399140029
+            ],
+            [
+              346.6093860815847,
+              302.88756837955776
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            3,
+            7
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              245.21903118916543,
+              189.62166249788638
+            ],
+            [
+              348.0936806140213,
+              204.76208774178326
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            4,
+            5
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              293.7405664996138,
+              332.38003379406587
+            ],
+            [
+              292.11874450096144,
+              221.40073562179455
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            4,
+            6
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              293.7405664996138,
+              332.38003379406587
+            ],
+            [
+              346.6093860815847,
+              302.88756837955776
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            5,
+            7
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              292.11874450096144,
+              221.40073562179455
+            ],
+            [
+              348.0936806140213,
+              204.76208774178326
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            6,
+            7
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              346.6093860815847,
+              302.88756837955776
+            ],
+            [
+              348.0936806140213,
+              204.76208774178326
+            ]
+          ],
+          "confidence": 1.0
+        }
+      ]
+    },
+    {
+      "id": "o1",
+      "points": [
+        {
+          "corner": 0,
+          "visibility": "visible",
+          "xy": [
+            350.38503657383325,
+            339.5116710921695
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 1,
+          "visibility": "visible",
+          "xy": [
+            353.78790924882924,
+            146.08693980966842
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 2,
+          "visibility": "occluded",
+          "xy": null,
+          "confidence": 1.0
+        },
+        {
+          "corner": 3,
+          "visibility": "visible",
+          "xy": [
+            423.80035897970464,
+            141.8516255785021
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 4,
+          "visibility": "visible",
+          "xy": [
+            417.28300387422644,
+            385.78289185229903
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 5,
+          "visibility": "visible",
+          "xy": [
+            430.35646936461404,
+            157.2537947950099
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 6,
+          "visibility": "visible",
+          "xy": [
+            486.32596749946674,
+            360.62042191609873
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corner": 7,
+          "visibility": "visible",
+          "xy": [
+            506.476248489326,
+            151.1231932096934
+          ],
+          "confidence": 1.0
+        }
+      ],
+      "edges": [
+        {
+          "corners": [
+            0,
+            1
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              350.38503657383325,
+              339.5116710921695
+            ],
+            [
+              353.78790924882924,
+              146.08693980966842
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            0,
+            2
+          ],
+          "axis": "width",
+          "visibility": "partial",
+          "segment": [
+            [
+              350.38503657383325,
+              339.5116710921695
+            ],
+            [
+              354.66940956618066,
+              338.29892549460897
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            0,
+            4
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              350.38503657383325,
+              339.5116710921695
+            ],
+            [
+              417.28300387422644,
+              385.78289185229903
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            1,
+            3
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              353.78790924882924,
+              146.08693980966842
+            ],
+            [
+              423.80035897970464,
+              141.8516255785021
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            1,
+            5
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              353.78790924882924,
+              146.08693980966842
+            ],
+            [
+              430.35646936461404,
+              157.2537947950099
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            2,
+            3
+          ],
+          "axis": "height",
+          "visibility": "occluded",
+          "segment": null,
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            2,
+            6
+          ],
+          "axis": "length",
+          "visibility": "partial",
+          "segment": [
+            [
+              481.0993745150425,
+              357.78119395060634
+            ],
+            [
+              486.32596749946674,
+              360.62042191609873
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            3,
+            7
+          ],
+          "axis": "length",
+          "visibility": "visible",
+          "segment": [
+            [
+              423.80035897970464,
+              141.8516255785021
+            ],
+            [
+              506.476248489326,
+              151.1231932096934
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            4,
+            5
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              417.28300387422644,
+              385.78289185229903
+            ],
+            [
+              430.35646936461404,
+              157.2537947950099
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            4,
+            6
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              417.28300387422644,
+              385.78289185229903
+            ],
+            [
+              486.32596749946674,
+              360.62042191609873
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            5,
+            7
+          ],
+          "axis": "width",
+          "visibility": "visible",
+          "segment": [
+            [
+              430.35646936461404,
+              157.2537947950099
+            ],
+            [
+              506.476248489326,
+              151.1231932096934
+            ]
+          ],
+          "confidence": 1.0
+        },
+        {
+          "corners": [
+            6,
+            7
+          ],
+          "axis": "height",
+          "visibility": "visible",
+          "segment": [
+            [
+              486.32596749946674,
+              360.62042191609873
+            ],
+            [
+              506.476248489326,
+              151.1231932096934
+            ]
+          ],
+          "confidence": 1.0
+        }
+      ]
+    }
+  ]
+}

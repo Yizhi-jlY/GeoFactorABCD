@@ -1,0 +1,2125 @@
+{
+  "scene_id": "rendered-test-42",
+  "split": "test",
+  "objects": [
+    {
+      "id": "o0",
+      "category": "cabinet",
+      "q": [
+        -0.7097727677466171,
+        -0.025299407387486577,
+        0.6083285989101637,
+        0.17417078441507836,
+        -0.17427904107661696,
+        0.314155861795379,
+        0.18528245580489727
+      ]
+    },
+    {
+      "id": "o1",
+      "category": "refrigerator",
+      "q": [
+        0.7732893919336801,
+        0.2902760241045818,
+        0.9402202364807845,
+        -0.19334917273199853,
+        -0.6782468735508314,
+        0.8175387375213787,
+        -0.22236235856550415
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "v0",
+      "image": "v0.png",
+      "pose": [
+        -0.19174534776808025,
+        -3.9913835799398423,
+        1.6428329520174094,
+        1.7746368049787602,
+        -0.0506069871772665,
+        0.026249116522057477
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "candidate"
+    },
+    {
+      "id": "v1",
+      "image": "v1.png",
+      "pose": [
+        3.01231958845151,
+        -2.777420554145582,
+        1.8977210508469025,
+        1.7167153849703052,
+        0.7404899508510279,
+        -0.5611988880925697
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "candidate"
+    },
+    {
+      "id": "v2",
+      "image": "v2.png",
+      "pose": [
+        -3.1851349165759313,
+        -2.789136914633896,
+        1.886689805854226,
+        1.711854356299801,
+        -0.7741207165497582,
+        0.596262977106094
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "guard"
+    },
+    {
+      "id": "v3",
+      "image": "v3.png",
+      "pose": [
+        0.8174285755589639,
+        4.204471910975494,
+        1.813578271261438,
+        0.22492405647852243,
+        2.3778110055166097,
+        -1.8542165064869622
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "test"
+    }
+  ],
+  "factors": [
+    {
+      "id": "floor:o0",
+      "kind": "floor",
+      "object": "o0",
+      "role": "mandatory",
+      "value": 0.0,
+      "sigma": 0.015,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "plan:o0",
+      "kind": "plan_point",
+      "object": "o0",
+      "corners": [
+        0,
+        6
+      ],
+      "value": [
+        [
+          -1.2969892945537675,
+          -0.4739157683887218
+        ],
+        [
+          -0.1376517305645365,
+          0.4906409709154127
+        ]
+      ],
+      "role": "mandatory",
+      "sigma": 0.025,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "floor:o1",
+      "kind": "floor",
+      "object": "o1",
+      "role": "mandatory",
+      "value": 0.0,
+      "sigma": 0.015,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "plan:o1",
+      "kind": "plan_point",
+      "object": "o1",
+      "corners": [
+        0,
+        6
+      ],
+      "value": [
+        [
+          0.3684714495803423,
+          0.026411676132889514
+        ],
+        [
+          1.3336081776874624,
+          0.4138545341446275
+        ]
+      ],
+      "role": "mandatory",
+      "sigma": 0.025,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "cam:v0",
+      "kind": "camera",
+      "view": "v0",
+      "role": "mandatory",
+      "value": [
+        -0.19174534776808025,
+        -3.9913835799398423,
+        1.6428329520174094,
+        1.7746368049787602,
+        -0.0506069871772665,
+        0.026249116522057477
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "cam:v1",
+      "kind": "camera",
+      "view": "v1",
+      "role": "mandatory",
+      "value": [
+        3.01231958845151,
+        -2.777420554145582,
+        1.8977210508469025,
+        1.7167153849703052,
+        0.7404899508510279,
+        -0.5611988880925697
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "cam:v2",
+      "kind": "camera",
+      "view": "v2",
+      "role": "mandatory",
+      "value": [
+        -3.1851349165759313,
+        -2.789136914633896,
+        1.886689805854226,
+        1.711854356299801,
+        -0.7741207165497582,
+        0.596262977106094
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "guard:v2:o0:0",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          240.72031945014905,
+          405.773586719872
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:1",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          232.41394429785404,
+          220.5826061490784
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:2",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          159.6631196924203,
+          375.5190033082912
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:3",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          144.6278236289922,
+          207.45500950072585
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:4",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          341.5465874896485,
+          328.5711715665899
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:5",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          343.24145264305497,
+          187.61046691555623
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:7",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          268.33175669070744,
+          180.42168911960846
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:0",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          343.19663994247145,
+          307.91795190546725
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:1",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          345.84552051049747,
+          100.64418496721916
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:3",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          307.3059873566521,
+          100.48412679753756
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:4",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          406.5702347047712,
+          288.90575714571224
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:5",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          415.3290151971605,
+          100.46582631269328
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "cam:v3",
+      "kind": "camera",
+      "view": "v3",
+      "role": "mandatory",
+      "value": [
+        0.8174285755589639,
+        4.204471910975494,
+        1.813578271261438,
+        0.22492405647852243,
+        2.3778110055166097,
+        -1.8542165064869622
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "test:v3:o0:1",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          445.11301973100785,
+          174.1904158209319
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:2",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          485.22054807578786,
+          320.63212655176943
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:3",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          496.35536813500585,
+          183.81484645296936
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:4",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          313.4176699621125,
+          312.1994056420878
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:5",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          313.02655935320354,
+          180.71975489407987
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:6",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          345.7069796403615,
+          344.4723923846304
+        ]
+      ],
+      "corners": [
+        6
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:7",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          347.68401534380473,
+          192.6565830827067
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:0",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          277.24560520010425,
+          326.8846587738125
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:1",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          272.5323706652808,
+          100.44854961519417
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:2",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          269.76846088341443,
+          356.7125821394152
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:3",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          263.35267007755726,
+          98.67190543171051
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:6",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          158.55805197488007,
+          355.60233534247783
+        ]
+      ],
+      "corners": [
+        6
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:7",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          137.90137602582968,
+          98.73903494744744
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "D:v0:o0:pixel:0",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        0
+      ],
+      "value": [
+        [
+          138.32656254270032,
+          358.1876054806353
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o0:pixel:1",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        1
+      ],
+      "value": [
+        [
+          125.08346638178313,
+          187.76898683372707
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o0:pixel:3",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        3
+      ],
+      "value": [
+        [
+          136.8742385747308,
+          177.8894274404389
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o0:pixel:4",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        4
+      ],
+      "value": [
+        [
+          322.52672275188087,
+          340.9803277496712
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o0:pixel:5",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        5
+      ],
+      "value": [
+        [
+          322.7302265563045,
+          183.0681962774885
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o0:pixel:7",
+      "view": "v0",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        7
+      ],
+      "value": [
+        [
+          302.67064426356245,
+          174.5948567139889
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o1:pixel:0",
+      "view": "v0",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        0
+      ],
+      "value": [
+        [
+          364.82568909182703,
+          326.8893239153208
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o1:pixel:1",
+      "view": "v0",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        1
+      ],
+      "value": [
+        [
+          369.36380078880933,
+          90.32774945470598
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o1:pixel:4",
+      "view": "v0",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        4
+      ],
+      "value": [
+        [
+          470.6055494538906,
+          333.15515219885924
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v0:o1:pixel:5",
+      "view": "v0",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        5
+      ],
+      "value": [
+        [
+          486.26362569448065,
+          88.97060941560545
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:0",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        0
+      ],
+      "value": [
+        [
+          191.06096938229163,
+          295.9365914376299
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:1",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        1
+      ],
+      "value": [
+        [
+          182.16527094545438,
+          171.32869043224082
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:3",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        3
+      ],
+      "value": [
+        [
+          239.86451860286996,
+          163.0314493007537
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:4",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        4
+      ],
+      "value": [
+        [
+          299.1116998184251,
+          332.5204334291765
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:5",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        5
+      ],
+      "value": [
+        [
+          297.4228983695726,
+          186.52540222456975
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:6",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        6
+      ],
+      "value": [
+        [
+          348.4679917401493,
+          304.6208570740797
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o0:pixel:7",
+      "view": "v1",
+      "object": "o0",
+      "kind": "pixel",
+      "corners": [
+        7
+      ],
+      "value": [
+        [
+          350.5667480401845,
+          174.90149929675235
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:0",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        0
+      ],
+      "value": [
+        [
+          354.2081791608235,
+          336.87875621821956
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:1",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        1
+      ],
+      "value": [
+        [
+          358.96539930828504,
+          95.89559778828445
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:4",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        4
+      ],
+      "value": [
+        [
+          425.5384306955393,
+          385.1673998240732
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:5",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        5
+      ],
+      "value": [
+        [
+          443.4469429596386,
+          96.3876563746916
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:6",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        6
+      ],
+      "value": [
+        [
+          483.6973135956814,
+          363.7960747172278
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "D:v1:o1:pixel:7",
+      "view": "v1",
+      "object": "o1",
+      "kind": "pixel",
+      "corners": [
+        7
+      ],
+      "value": [
+        [
+          509.079858939309,
+          96.16652786616774
+        ]
+      ],
+      "sigma": 4.0,
+      "confidence": 1.0,
+      "role": "candidate",
+      "source_class": "proposal",
+      "provenance": "D_predicted_annotation",
+      "pixel_support": null,
+      "cost": 1,
+      "alternatives": [
+        {
+          "corners": [
+            0
+          ]
+        },
+        {
+          "corners": [
+            1
+          ]
+        },
+        {
+          "corners": [
+            2
+          ]
+        },
+        {
+          "corners": [
+            3
+          ]
+        },
+        {
+          "corners": [
+            4
+          ]
+        },
+        {
+          "corners": [
+            5
+          ]
+        },
+        {
+          "corners": [
+            6
+          ]
+        }
+      ]
+    }
+  ],
+  "gt": [
+    {
+      "id": "o0",
+      "size_m": [
+        1.3527335182084863,
+        0.7362476489442117,
+        1.2183373135707563
+      ]
+    },
+    {
+      "id": "o1",
+      "size_m": [
+        0.8473683269742474,
+        0.5620820507944287,
+        1.8854330640601942
+      ]
+    }
+  ],
+  "note": "Synthetic posed-diagnostic z-buffer cuboids. Labels are renderer-derived, not VLM outputs."
+}

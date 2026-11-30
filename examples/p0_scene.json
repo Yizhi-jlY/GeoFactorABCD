@@ -1,0 +1,1410 @@
+{
+  "scene_id": "synthetic-p0",
+  "objects": [
+    {
+      "id": "o0",
+      "category": "desk",
+      "q": [
+        -0.9728157297677282,
+        -0.059862703582999034,
+        0.6404925615440693,
+        0.4205243714249509,
+        -0.0675904288306976,
+        0.19439901049613795,
+        0.37841418811315997
+      ]
+    },
+    {
+      "id": "o1",
+      "category": "cabinet",
+      "q": [
+        1.0832574676333981,
+        0.32803928695249385,
+        0.7864479041459123,
+        -0.5506058493081218,
+        -0.7636187847497643,
+        0.1657827184042231,
+        -0.32964208758819263
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "v0",
+      "pose": [
+        0.01371226858894941,
+        -4.046799284780822,
+        2.0337703038112904,
+        1.9309852640914043,
+        -0.048775879716345914,
+        -0.032554487671557955
+      ],
+      "K": [
+        850.0,
+        850.0,
+        640.0,
+        480.0
+      ]
+    },
+    {
+      "id": "v1",
+      "pose": [
+        3.0057528181425277,
+        -3.0142309166554613,
+        2.1992439479123074,
+        1.7961109456778448,
+        0.7747920217006241,
+        -0.5012149058166445
+      ],
+      "K": [
+        850.0,
+        850.0,
+        640.0,
+        480.0
+      ]
+    },
+    {
+      "id": "v2",
+      "pose": [
+        -2.9970286186097455,
+        -2.4492741456864384,
+        1.721037920401342,
+        1.6898111293227698,
+        -0.7923082033405938,
+        0.5829712575847534
+      ],
+      "K": [
+        850.0,
+        850.0,
+        640.0,
+        480.0
+      ]
+    },
+    {
+      "id": "v3",
+      "pose": [
+        0.5395302635588273,
+        3.5977533340056187,
+        2.1916811936404637,
+        0.16016532110032236,
+        2.5943247798281504,
+        -1.6764338146813387
+      ],
+      "K": [
+        850.0,
+        850.0,
+        640.0,
+        480.0
+      ]
+    }
+  ],
+  "factors": [
+    {
+      "id": "f001",
+      "kind": "camera",
+      "value": [
+        0.01371226858894941,
+        -4.046799284780822,
+        2.0337703038112904,
+        1.9309852640914043,
+        -0.048775879716345914,
+        -0.032554487671557955
+      ],
+      "sigma": [
+        0.12,
+        0.12,
+        0.12,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "view": "v0"
+    },
+    {
+      "id": "f002",
+      "kind": "camera",
+      "value": [
+        3.0057528181425277,
+        -3.0142309166554613,
+        2.1992439479123074,
+        1.7961109456778448,
+        0.7747920217006241,
+        -0.5012149058166445
+      ],
+      "sigma": [
+        0.12,
+        0.12,
+        0.12,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "view": "v1"
+    },
+    {
+      "id": "f003",
+      "kind": "camera",
+      "value": [
+        -2.9970286186097455,
+        -2.4492741456864384,
+        1.721037920401342,
+        1.6898111293227698,
+        -0.7923082033405938,
+        0.5829712575847534
+      ],
+      "sigma": [
+        0.12,
+        0.12,
+        0.12,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "view": "v2"
+    },
+    {
+      "id": "f004",
+      "kind": "camera",
+      "value": [
+        0.5395302635588273,
+        3.5977533340056187,
+        2.1916811936404637,
+        0.16016532110032236,
+        2.5943247798281504,
+        -1.6764338146813387
+      ],
+      "sigma": [
+        0.12,
+        0.12,
+        0.12,
+        0.08,
+        0.08,
+        0.08
+      ],
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "view": "v3"
+    },
+    {
+      "id": "f005",
+      "kind": "floor",
+      "value": 0.0,
+      "sigma": 0.015,
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0"
+    },
+    {
+      "id": "f006",
+      "kind": "plan_point",
+      "value": [
+        [
+          -1.5682982391931777,
+          -0.5106886574134445
+        ],
+        [
+          -0.27440833186895963,
+          0.514319441686083
+        ]
+      ],
+      "sigma": 0.035,
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "corners": [
+        0,
+        6
+      ]
+    },
+    {
+      "id": "f007",
+      "kind": "pixel",
+      "value": [
+        [
+          309.6087739083441,
+          635.8355037569963
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v0",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f008",
+      "kind": "pixel",
+      "value": [
+        [
+          272.164002875515,
+          405.5131562141984
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v0",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f009",
+      "kind": "pixel",
+      "value": [
+        [
+          607.9331417437369,
+          622.9667460539393
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v0",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f010",
+      "kind": "pixel",
+      "value": [
+        [
+          604.475792366094,
+          397.9057460819133
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v0",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f011",
+      "kind": "pixel",
+      "value": [
+        [
+          414.6602120400777,
+          526.5060871181232
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f012",
+      "kind": "pixel",
+      "value": [
+        [
+          397.31212543560605,
+          358.6711207852396
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f013",
+      "kind": "pixel",
+      "value": [
+        [
+          512.9884061792786,
+          490.38398701804334
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f014",
+      "kind": "pixel",
+      "value": [
+        [
+          503.95981238364243,
+          336.08336532456707
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f015",
+      "kind": "pixel",
+      "value": [
+        [
+          574.3718217095507,
+          589.2080033437129
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f016",
+      "kind": "pixel",
+      "value": [
+        [
+          566.3332078330928,
+          394.69023053150755
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f017",
+      "kind": "pixel",
+      "value": [
+        [
+          667.0630130266333,
+          540.6805062425967
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f018",
+      "kind": "pixel",
+      "value": [
+        [
+          673.6003827915237,
+          363.89426732396373
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v1",
+      "corners": [
+        6
+      ],
+      "alternatives": [
+        {
+          "corners": [
+            7
+          ]
+        }
+      ]
+    },
+    {
+      "id": "f019",
+      "kind": "pixel",
+      "value": [
+        [
+          452.59876134688017,
+          779.758608829342
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f020",
+      "kind": "pixel",
+      "value": [
+        [
+          427.1188810066238,
+          455.51943113464415
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f021",
+      "kind": "pixel",
+      "value": [
+        [
+          293.20273255271616,
+          707.4361895406029
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f022",
+      "kind": "pixel",
+      "value": [
+        [
+          258.16275151464305,
+          420.8851559814349
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f023",
+      "kind": "pixel",
+      "value": [
+        [
+          675.8635150166955,
+          628.8882676195641
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f024",
+      "kind": "pixel",
+      "value": [
+        [
+          679.4661701034073,
+          385.818791225065
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f025",
+      "kind": "pixel",
+      "value": [
+        [
+          532.7967938425418,
+          584.5136405733899
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f026",
+      "kind": "pixel",
+      "value": [
+        [
+          528.317359132619,
+          371.89836691280124
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v2",
+      "corners": [
+        7
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f027",
+      "kind": "pixel",
+      "value": [
+        [
+          898.9946809553993,
+          525.7761941597688
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f028",
+      "kind": "pixel",
+      "value": [
+        [
+          923.8083546857924,
+          338.6092815759059
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f029",
+      "kind": "pixel",
+      "value": [
+        [
+          986.0609187402002,
+          605.1555914591804
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f030",
+      "kind": "pixel",
+      "value": [
+        [
+          1027.3813229307893,
+          384.51241191672517
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f031",
+      "kind": "pixel",
+      "value": [
+        [
+          659.9538187031014,
+          552.1594709629427
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f032",
+      "kind": "pixel",
+      "value": [
+        [
+          663.9252781463709,
+          353.43845268069623
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f033",
+      "kind": "pixel",
+      "value": [
+        [
+          709.7272737996461,
+          644.8576729598243
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f034",
+      "kind": "pixel",
+      "value": [
+        [
+          719.8059326393026,
+          411.73744408994185
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o0",
+      "view": "v3",
+      "corners": [
+        7
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f035",
+      "kind": "floor",
+      "value": 0.0,
+      "sigma": 0.015,
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1"
+    },
+    {
+      "id": "f036",
+      "kind": "plan_point",
+      "value": [
+        [
+          0.6328962698443978,
+          0.1342210608518954
+        ],
+        [
+          1.567860138699544,
+          0.6795601626330149
+        ]
+      ],
+      "sigma": 0.035,
+      "role": "mandatory",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "corners": [
+        0,
+        6
+      ]
+    },
+    {
+      "id": "f037",
+      "kind": "pixel",
+      "value": [
+        [
+          753.8311664645757,
+          576.1419415472232
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v0",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f038",
+      "kind": "pixel",
+      "value": [
+        [
+          767.5732931055979,
+          270.7230604198165
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v0",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f039",
+      "kind": "pixel",
+      "value": [
+        [
+          916.482732380393,
+          588.0880965672105
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v0",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f040",
+      "kind": "pixel",
+      "value": [
+        [
+          957.745940673824,
+          271.2972205158776
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v0",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f041",
+      "kind": "pixel",
+      "value": [
+        [
+          746.9580671132833,
+          609.4060512404777
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f042",
+      "kind": "pixel",
+      "value": [
+        [
+          760.3311796766069,
+          296.96960325089066
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f043",
+      "kind": "pixel",
+      "value": [
+        [
+          835.0710550675398,
+          576.2875392816827
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f044",
+      "kind": "pixel",
+      "value": [
+        [
+          861.4846507168924,
+          288.71800800883227
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f045",
+      "kind": "pixel",
+      "value": [
+        [
+          873.3944991449159,
+          687.2063896262148
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f046",
+      "kind": "pixel",
+      "value": [
+        [
+          908.5193311143711,
+          329.13800193283146
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f047",
+      "kind": "pixel",
+      "value": [
+        [
+          963.6405310472885,
+          647.3126422012151
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f048",
+      "kind": "pixel",
+      "value": [
+        [
+          1016.2011596617455,
+          313.4860209894502
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "candidate",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v1",
+      "corners": [
+        7
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f049",
+      "kind": "pixel",
+      "value": [
+        [
+          690.7212420127817,
+          552.2816014990553
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f050",
+      "kind": "pixel",
+      "value": [
+        [
+          691.2860593820684,
+          259.0379295732919
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f051",
+      "kind": "pixel",
+      "value": [
+        [
+          616.9582186831061,
+          522.8063286850364
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f052",
+      "kind": "pixel",
+      "value": [
+        [
+          617.0102619641929,
+          258.39508730032657
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f053",
+      "kind": "pixel",
+      "value": [
+        [
+          786.734333027408,
+          522.2411045422172
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f054",
+      "kind": "pixel",
+      "value": [
+        [
+          803.6692757089696,
+          260.4258878742737
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f055",
+      "kind": "pixel",
+      "value": [
+        [
+          721.215076447425,
+          506.14399475236473
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f056",
+      "kind": "pixel",
+      "value": [
+        [
+          724.3168884664864,
+          255.11097564397804
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "guard",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v2",
+      "corners": [
+        7
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f057",
+      "kind": "pixel",
+      "value": [
+        [
+          509.8333325431241,
+          619.1233147620958
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        0
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f058",
+      "kind": "pixel",
+      "value": [
+        [
+          488.1705377618212,
+          271.8232923603483
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        1
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f059",
+      "kind": "pixel",
+      "value": [
+        [
+          480.7314550699841,
+          708.0984424292801
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        2
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f060",
+      "kind": "pixel",
+      "value": [
+        [
+          446.98710621792156,
+          309.041800942035
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        3
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f061",
+      "kind": "pixel",
+      "value": [
+        [
+          336.47116211115934,
+          610.3881473948449
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        4
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f062",
+      "kind": "pixel",
+      "value": [
+        [
+          275.74741684171863,
+          269.3080019276554
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        5
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f063",
+      "kind": "pixel",
+      "value": [
+        [
+          274.37602556846394,
+          703.4708920669974
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        6
+      ],
+      "alternatives": []
+    },
+    {
+      "id": "f064",
+      "kind": "pixel",
+      "value": [
+        [
+          190.42008110639821,
+          307.1932671672463
+        ]
+      ],
+      "sigma": 2.0,
+      "role": "test",
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "object": "o1",
+      "view": "v3",
+      "corners": [
+        7
+      ],
+      "alternatives": []
+    }
+  ],
+  "gt": [
+    {
+      "id": "o0",
+      "size_m": [
+        1.4,
+        0.85,
+        1.1
+      ]
+    },
+    {
+      "id": "o1",
+      "size_m": [
+        0.85,
+        0.65,
+        1.6
+      ]
+    }
+  ],
+  "note": "Oracle-marked synthetic points and camera priors; not real inference performance."
+}

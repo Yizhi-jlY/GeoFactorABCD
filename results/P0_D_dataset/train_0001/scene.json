@@ -1,0 +1,787 @@
+{
+  "scene_id": "rendered-train-1001",
+  "split": "train",
+  "objects": [
+    {
+      "id": "o0",
+      "category": "cabinet",
+      "q": [
+        -0.7129970750256293,
+        -0.05388205256004928,
+        0.48285874841117465,
+        0.3541267518486447,
+        -0.4293924525163106,
+        0.3146820715351366,
+        0.16602316072886378
+      ]
+    },
+    {
+      "id": "o1",
+      "category": "refrigerator",
+      "q": [
+        0.828923225722958,
+        0.2725082720714169,
+        0.6984680303039236,
+        -0.1654319565037764,
+        -0.6728098558851283,
+        0.4709598756862031,
+        -0.11687270620347663
+      ]
+    }
+  ],
+  "views": [
+    {
+      "id": "v0",
+      "image": "v0.png",
+      "pose": [
+        -0.17385763337881605,
+        -4.036185005544908,
+        1.5950780965150932,
+        1.7800830347660443,
+        -0.04653154639016692,
+        0.030895948536935662
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "candidate"
+    },
+    {
+      "id": "v1",
+      "image": "v1.png",
+      "pose": [
+        2.982772692347387,
+        -2.8376906024545225,
+        1.88314900056359,
+        1.7327333452690596,
+        0.7557425718804685,
+        -0.5467273630907198
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "candidate"
+    },
+    {
+      "id": "v2",
+      "image": "v2.png",
+      "pose": [
+        -3.185147051236788,
+        -2.7667478536444556,
+        1.8851094899585825,
+        1.6985693380508398,
+        -0.7772091991269754,
+        0.5995441090412936
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "guard"
+    },
+    {
+      "id": "v3",
+      "image": "v3.png",
+      "pose": [
+        0.79529259642218,
+        4.195340143176341,
+        1.820407170970473,
+        0.21937195350647687,
+        2.3933820066509037,
+        -1.852443277242605
+      ],
+      "K": [
+        520.0,
+        520.0,
+        319.5,
+        239.5
+      ],
+      "role": "test"
+    }
+  ],
+  "factors": [
+    {
+      "id": "floor:o0",
+      "kind": "floor",
+      "object": "o0",
+      "role": "mandatory",
+      "value": 0.0,
+      "sigma": 0.015,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "plan:o0",
+      "kind": "plan_point",
+      "object": "o0",
+      "corners": [
+        0,
+        6
+      ],
+      "value": [
+        [
+          -1.2993513164124897,
+          -0.40745790959914463
+        ],
+        [
+          -0.12102773113619412,
+          0.4581523005774499
+        ]
+      ],
+      "role": "mandatory",
+      "sigma": 0.025,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "floor:o1",
+      "kind": "floor",
+      "object": "o1",
+      "role": "mandatory",
+      "value": 0.0,
+      "sigma": 0.015,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "plan:o1",
+      "kind": "plan_point",
+      "object": "o1",
+      "corners": [
+        0,
+        6
+      ],
+      "value": [
+        [
+          0.35488846777693994,
+          0.03776773029456419
+        ],
+        [
+          1.3607728677749882,
+          0.38848372290126504
+        ]
+      ],
+      "role": "mandatory",
+      "sigma": 0.025,
+      "source_class": "measurement",
+      "confidence": 1.0
+    },
+    {
+      "id": "cam:v0",
+      "kind": "camera",
+      "view": "v0",
+      "role": "mandatory",
+      "value": [
+        -0.17385763337881605,
+        -4.036185005544908,
+        1.5950780965150932,
+        1.7800830347660443,
+        -0.04653154639016692,
+        0.030895948536935662
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "cam:v1",
+      "kind": "camera",
+      "view": "v1",
+      "role": "mandatory",
+      "value": [
+        2.982772692347387,
+        -2.8376906024545225,
+        1.88314900056359,
+        1.7327333452690596,
+        0.7557425718804685,
+        -0.5467273630907198
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "cam:v2",
+      "kind": "camera",
+      "view": "v2",
+      "role": "mandatory",
+      "value": [
+        -3.185147051236788,
+        -2.7667478536444556,
+        1.8851094899585825,
+        1.6985693380508398,
+        -0.7772091991269754,
+        0.5995441090412936
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "guard:v2:o0:0",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          237.95905068772183,
+          401.3606568566935
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:1",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          231.16368599822306,
+          254.62039044945644
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:2",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          167.64979161608576,
+          375.4079221158258
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:3",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          156.1629116645535,
+          240.2463046147567
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:4",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          334.97103352575834,
+          328.6478075960561
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:5",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          335.931190340166,
+          214.85652909207468
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o0:7",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o0",
+      "value": [
+        [
+          271.3560195277433,
+          206.6924698632555
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:0",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          341.49225228135083,
+          308.3372387423457
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:1",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          343.41136462497064,
+          146.56603839689257
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:3",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          306.00333534126446,
+          142.38327381872492
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:4",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          407.75574558070764,
+          288.4667991701074
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "guard:v2:o1:5",
+      "kind": "pixel",
+      "view": "v2",
+      "object": "o1",
+      "value": [
+        [
+          414.6694391783625,
+          141.68645404352364
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "guard"
+    },
+    {
+      "id": "cam:v3",
+      "kind": "camera",
+      "view": "v3",
+      "role": "mandatory",
+      "value": [
+        0.79529259642218,
+        4.195340143176341,
+        1.820407170970473,
+        0.21937195350647687,
+        2.3933820066509037,
+        -1.852443277242605
+      ],
+      "sigma": [
+        0.04,
+        0.04,
+        0.04,
+        0.02,
+        0.02,
+        0.02
+      ],
+      "confidence": 1.0,
+      "source_class": "measurement"
+    },
+    {
+      "id": "test:v3:o0:1",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          443.9803118170306,
+          197.95543189608003
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:2",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          478.9842074222604,
+          319.169182668295
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:3",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          487.5829718646711,
+          209.3029121368068
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:4",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          318.31449111023437,
+          313.56533964810626
+        ]
+      ],
+      "corners": [
+        4
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:5",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          318.2523908432038,
+          206.5299589233631
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:6",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          346.7459389720544,
+          341.4940162091313
+        ]
+      ],
+      "corners": [
+        6
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o0:7",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o0",
+      "value": [
+        [
+          348.3825781350683,
+          220.43060805105674
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:0",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          279.45744129721254,
+          326.9846956260641
+        ]
+      ],
+      "corners": [
+        0
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:1",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          275.9763279329238,
+          150.51364880463177
+        ]
+      ],
+      "corners": [
+        1
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:2",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          272.3333603161203,
+          356.63366830666064
+        ]
+      ],
+      "corners": [
+        2
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:3",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          267.61138760922813,
+          156.38227460578813
+        ]
+      ],
+      "corners": [
+        3
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:5",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          164.91247247897982,
+          150.3384109735633
+        ]
+      ],
+      "corners": [
+        5
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:6",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          156.11589604247635,
+          355.47392966409444
+        ]
+      ],
+      "corners": [
+        6
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    },
+    {
+      "id": "test:v3:o1:7",
+      "kind": "pixel",
+      "view": "v3",
+      "object": "o1",
+      "value": [
+        [
+          139.84429077880168,
+          156.15004669731985
+        ]
+      ],
+      "corners": [
+        7
+      ],
+      "sigma": 2.0,
+      "confidence": 1.0,
+      "source_class": "measurement",
+      "role": "test"
+    }
+  ],
+  "gt": [
+    {
+      "id": "o0",
+      "size_m": [
+        1.2922230982137315,
+        0.6410326052595745,
+        0.9969375603710369
+      ]
+    },
+    {
+      "id": "o1",
+      "size_m": [
+        0.88589361548987,
+        0.5586301377794203,
+        1.5020396710004849
+      ]
+    }
+  ],
+  "note": "Synthetic posed-diagnostic z-buffer cuboids. Labels are renderer-derived, not VLM outputs."
+}

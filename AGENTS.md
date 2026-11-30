@@ -1,0 +1,2 @@
+# Project contract
+遵循用户科研Agent v2.2；README 与 docs/AI_HANDOFF.md 是入口。每任务建立 REVIEW/<task_id>/INDEX.md 与 manifest。本轮用户明确 A/B/C/D；独立自检，不要求人工验收。先公式、再唯一数学实现；config 集中；网络训练 input contract 由实际权重验证。原文 faithful 与统一 comparison 分表。无实测尺度时报告不可辨识或先验支持。D 生成的 PNG/JSON 仅 proposal；无量测独立证据不得提升 rank，不能把输出当真值。不得泄漏 GT 到推理、改原始照片、覆盖旧 run、虚构论文/实验。P0 小 CPU/GPU 可用于契约检查，正式训练与 GPU 调度需明确授权。看板仅 localhost 只读。不向第三方上传房源。新任务按真实证据更新 manifest/AI_HANDOFF。
