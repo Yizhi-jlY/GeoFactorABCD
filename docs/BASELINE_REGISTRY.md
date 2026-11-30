@@ -51,7 +51,9 @@ Qwen3.5/3.6/3.8 的 `config.json` 均含 `vision_config`、`image_token_id`，�
 | **SceneAligner** | **`Cornell-VAILab/SceneAligner`**（NeurIPS'26，MIT 代码；LoRA `jhcho99/SceneAligner` DINOv3 license；数据 `jhcho99/SceneAligner` 52 GB CC-BY-4.0） | 重建密度图↔户型图 2D 相似变换 | 仓库名已核实；**未下载/未运行**（此前 `Shanghai-AI-Laboratory/SceneAligner` 404 属仓库名错误） |
 | **G²VLM** | **`InternRobotics/G2VLM`**（Apache-2.0；权重 `InternRobotics/G2VLM-2B-MoT`，基于 Qwen2-VL-2B） | RGB→3D 几何 + 空间推理 | 仓库名已核实；**未下载/未运行**（此前 `g2vlm/G2VLM` 404 属仓库名错误） |
 | 单目度量深度 | `isl-org/ZoeDepth`（OK）、`DepthAnything/Depth-Anything-V2`（OK） | RGB→深度 | 未运行 |
-| LocateAnything3D / HiSpatial / Seeing-Is-Not-Measuring / R3D | 未核实 | — | 未开始：需先定位官方实现 |
+| **Seeing-Is-Not-Measuring** | arXiv:2609.29073（TUM，无官方代码入口发现） | ReVSI-Bench ARKitScenes 子集 + Qwen3.5-4B + 几何工具 | **L0 已精读**（`docs/papers/01_tool_augmented_metric_reasoning.md`）；未复现。关键结论：object size 受检测器框边长限制，GT 框工具 0.97 MRA 但最佳真实检测器仅 0.61 vs 无工具 0.58——直接支持本项目"深度/联合优化恶化尺寸"的 A 线机制 |
+| **R3D** | **`facebookresearch/r3d`**（本轮 HTTP 200 核实）+ 数据 `facebook/r3d-bench`（0.321 GiB，非 gated，CC-BY-NC-4.0） | Aria Digital Twin 57 段 RGB-D；SAM3 分割+深度提升+多视图一致性+KNN+SAM3D mesh+8 工具 | **L0 已精读**（`docs/papers/02_r3d.md`）；代码未运行。数据 `facebook/r3d-bench` 正在 lf2 下载（`/tmp/data/public/facebook_r3d-bench`）。结果与本项目 A/D/C 线同构，最高优先复现 |
+| LocateAnything3D / HiSpatial | 未核实 | — | 未开始：需先定位官方实现 |
 
 **A 线本轮机制结论（已运行）**：cover 单向轮廓残差在 n=8 上把 A 从 18.83% 降到 **14.92%**、
 B 到 **14.70%**、C 到 **15.28%**（`_bench_cover/table.md`）；width 轴仍最差（19.16%）。
@@ -71,7 +73,8 @@ B 到 **14.70%**、C 到 **15.28%**（`_bench_cover/table.md`）；width 轴仍�
 | 随机证据选择 / 置信度排序 / 全部候选 / 几何信息量选择 | **已运行** | cover 配置：15.16 / 14.92 / 14.92 / 14.70% |
 | Qwen 直接证据选择 | **已运行（零样本，4 场景）** | 见 §0；3/4 场景契约通过，MAPE 20.997%→19.992% |
 | **conformal 校准 / 覆盖误差** | **完成（负结果）** | `scripts/run_calibration.py`，val 6 校准 / test 8 独立评估；见下 §2.1 |
-| SpatialStack / SpatialScore-SpatialAgent / Think-with-3D / 3DThinker / Parsing-Visual-Latents / Ouroboros-Spatial / Spatial-Zero | 未开始 | 需逐篇核实官方实现与数据 |
+| **SpatialStack** | 项目主页 `https://spatial-stack.github.io/`（CVPR 2026，代码入口待核实） | VGGT 多层几何特征分层注入 LLM decoder；Qwen2.5-4B→SpatialStack-4B、Qwen3.5→5B | **L0 已精读**（`docs/papers/03_spatialstack.md`）；未复现。关键：VGGT 默认层 {4,11,17,23} 去掉 4；CV-Bench SpatialStack-5B 78.9/92.2/85.5（2D/3D/Avg）SOTA |
+| SpatialScore-SpatialAgent / Think-with-3D / 3DThinker / Parsing-Visual-Latents / Ouroboros-Spatial / Spatial-Zero | 未开始 | 需逐篇核实官方实现与数据 |
 
 ### 2.1 split-conformal 校准实测（负结果，2026-11-30）
 
@@ -128,7 +131,10 @@ bootstrap 95% CI 30.28%–72.80%）。无错误 val（6 景）上接受率 **0.0
 | SAM3 + LSD 线段 | 未运行 | 权重未下载 |
 | Qwen 原始坐标输出 | **已运行（零样本，负结果）** | `sketch/predict.py` 契约 7/8 视角通过，PCK@5 召回 0/15、0 个有效因子；见 §0 |
 | Qwen 网格辅助定位 | 未实现 | 需 new prompt + 坐标反算 |
-| SketchVLM / ViLaSR / Visual Sketchpad / PointRL / DiG / Thinking-with-Visual-Grounding / Pointing-at-Parts | 未开始 | 需逐篇核实 |
+| **PointRL** | arXiv:2608.25299（代码入口待核实） | 可验证点级 RL：从 bbox/mask/实例标签构造隐藏验证器奖励（格式/有效/覆盖/基数/冗余）；PointArena Qwen3.5-4B 56.11→65.58%。**L0 精读** `docs/papers/04_pointrl.md`，未运行。与 D 线"可验证奖励 RL"直接对应 |
+| **ViLaSR** | **`AntResearchNLP/ViLaSR`**（代码+HF 模型已核实） | drawing-to-reason：冷启动+反思拒绝采样+RL 三阶段；各基准平均 +18.4%。**L0 精读** `docs/papers/05_vilasr.md`，未下载。D 线"原生图像标注生成"、C 线"生成式闭环"对照 |
+| **SketchVLM** | arXiv:2604.22875，主页 `sketchvlm.github.io`（代码入口待核实） | training-free SVG overlay，注释-文本对齐 95.5%，七任务最高 +28.5 pp；与微调草图模型（ViLaSR/ThinkMorph）构成训练式/免训练式对照。笔记见 `05_vilasr.md`，L0 未运行 |
+| Visual Sketchpad / DiG / Thinking-with-Visual-Grounding / Pointing-at-Parts | 未开始 | 需逐篇核实 |
 | **Qwen-Image-2.1 / 2.1-Turbo** | 未下载（30.859 / 30.262 GiB，§8） | **`other` = `qwen-research`**：Qwen Research License Agreement（2026-09-20），仅**非商业研究/评估**；商用须向 `model-business@notice.qwencloud.com` 单独申请；用其输出训练/微调并对外提供，须显著标注 `Built with Qwen` / `Improved using Qwen`；再分发须附协议全文、NOTICE 与修改声明；不得以 Qwen 作衍生品主名称；中国法律、杭州法院管辖 |
 | **Qwen-Image-Edit-2511 / Qwen-Image-2512** | 未下载（53.756 / 53.742 GiB，§8） | **apache-2.0**。此前登记表把三者一并写成 `other` 属**登记错误，本轮更正**：这两个旧版本是宽松许可，商用可行，是 D 线生成式路线更稳妥的候选 |
 
@@ -223,7 +229,16 @@ Qwen3-VL-4B 的零样本推理是**本项目统一契约下的实测**，不构�
 
 ### 8.3 仍未完成
 
-近 12 篇空间推理论文（SpatialStack、Think-with-3D、3DThinker 等）原文**未打开**，
-官方实现**未核实**，仍为 L0 未开始；本轮只核实了 ReVSI / SpatialScore /
-PointArena / RefCOCO 的官方入口。所有上述数据集与权重**未下载、未运行**，
-不得据 API 200 推断「已就绪」。
+**2026-12-01 更新**：已打开并精读 3 篇最高相关论文，笔记在 `docs/papers/`：
+`01_tool_augmented_metric_reasoning.md`（Seeing Is Not Measuring，arXiv:2609.29073）、
+`02_r3d.md`（R3D，arXiv:2607.02921，官方代码 `facebookresearch/r3d` + 数据 `facebook/r3d-bench`）、
+`03_spatialstack.md`（SpatialStack，arXiv:2603.27437）。均为 **L0：精读原文，未运行**。
+R3D-Bench 数据已开始下载。其余论文（Think-with-3D、3DThinker、Parsing-Visual-Latents、
+Spatial-Zero、PointRL、DiG、SketchVLM、ViLaSR 等）原文仍未打开，仍为 L0 未开始。
+
+**网络带宽限制（2026-12-01 实测）**：本地 7890 代理与 lf2 反向隧道下载速度均约
+**0.6–1.0 MB/s**（代理服务本身限速，非隧道开销）。据此：
+- 小/高价值数据（R3D-Bench 0.32 GiB、MindCube 0.6 GiB、ReVSI 4.5 GiB、VSI-Bench 5.3 GiB、PointArena 1.2 GiB）继续下载接入；
+- 大体积数据（SpatialCorpus 68.6 GiB、SpatialScore 14.7 GiB）在该带宽下需数十小时，
+  **排队中，不宣称已下载/已就绪**；如需加速须更换更高速网络或直连授权通道。
+- CV-Bench 2638 图已在 lf2 全量落盘，全量评测正在运行，不重复下载。

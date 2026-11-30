@@ -21,16 +21,21 @@ SHARED = [
     "geofactor/benchmark/eval.py", "geofactor/benchmark/baselines.py",
     "geofactor/providers/qwen.py", "geofactor/providers/plan_reader.py",
     "geofactor/providers/sam.py", "geofactor/providers/lines.py", "geofactor/providers/cloud.py",
-    "geofactor/data/arkitscenes.py", "geofactor/data/cvbench.py",
+    "geofactor/data/arkitscenes.py", "geofactor/data/cvbench.py", "geofactor/data/r3dbench.py",
     "geofactor/checkpoint.py",
     "scripts/build_dataset.py", "scripts/run_benchmark.py", "scripts/run_qwen_evidence.py",
     "scripts/build_sft_data.py", "scripts/train_qwen_sft.py", "scripts/qwen_smoke.py",
     "scripts/run_cvbench_eval.py", "scripts/run_calibration.py", "scripts/run_multistart.py",
-    "tests/test_reassoc.py", "tests/test_cvbench.py", "tests/test_checkpoint.py",
+    "scripts/audit_r3d_gt.py",
+    "tests/test_reassoc.py", "tests/test_cvbench.py", "tests/test_checkpoint.py", "tests/test_r3dbench.py",
     "configs/p1_cover.json", "deploy/download_cvbench.sh", "deploy/build_cvbench_images.py", "deploy/run_cvbench_qwen.sh",
-    "deploy/probe_hf_registry.py",
+    "deploy/probe_hf_registry.py", "deploy/download_public_benchmarks.sh",
+    "deploy/run_cvbench_full.sh", "deploy/scan_realestate.py",
     "docs/BASELINE_REGISTRY.md", "TASKS.md", "REVIEW/S4_real_data/INDEX.md",
 ]
+
+# Whole directories shared byte-for-byte (each *.md file inside).
+SHARED_DIRS = ["docs/papers"]
 
 
 def main():
@@ -52,6 +57,20 @@ def main():
         if not a.check:
             d.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(s, d)
+    # Directory-level sync (papers, etc.): union of *.md files on both sides.
+    for reldir in SHARED_DIRS:
+        sd, dd = src_root / reldir, here / reldir
+        if not sd.is_dir():
+            continue
+        for sf in sorted(sd.glob("*.md")):
+            rel = f"{reldir}/{sf.name}"
+            df = dd / sf.name
+            if df.exists() and filecmp.cmp(sf, df, shallow=False):
+                continue
+            drift.append((rel, "differs"))
+            if not a.check:
+                df.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(sf, df)
     for rel, why in drift:
         print(f"{rel}: {why}" + ("" if a.check else " -> synced"))
     if a.check and drift:

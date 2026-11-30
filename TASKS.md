@@ -26,11 +26,15 @@
 | CV-Bench 图像 parquet | 完成 | 405 MB，`deploy/download_cvbench.sh` |
 | CV-Bench 图像解包 | 完成 | **2638 张已全量落盘**（本轮复核 `lf2:/tmp/data/CV-Bench/img`） |
 | Level-V 统一契约与评测入口 | 完成 | `geofactor/data/cvbench.py`（`cvbench-1.0`）+ 5 项契约测试 |
-| VSI-Bench / MindCube | 未开始 | 体积已实测 5.337 / 0.600 GiB（`results/registry_probe/hf_probe.json`），未下载、排队 |
-| ReVSI / SpatialScore | **官方对应关系已核实** | `3dlg-hcvc/ReVSI`（ICML 2026）、`haoningwu/SpatialScore`（CVPR 2026 Highlight）；体积 4.539 / 14.726 GiB；未下载/未运行 |
-| ARKitScenes 3DOD | 阻塞 | 需 Apple 条款同意；适配器已完成并单测 |
+| **R3D-Bench（`facebook/r3d-bench`）** | **下载完成（4/4 parquet）** | `lf2:/tmp/data/public/facebook_r3d-bench`：QA 2950 题/57 序列、GT bbox 82M、seg 31M、mesh 217M；CC-BY-NC-4.0。不含 RGB 帧（来自 ADT，需另行授权） |
+| **R3D 真实尺寸 GT 审计** | **完成** | `results/S5_r3d_gt/gt_size_audit.json`：190 个真实 ADT mesh、11 类米制尺寸分布（mug 中位 0.0723 m 等）；`scripts/audit_r3d_gt.py` + `geofactor/data/r3dbench.py`。真实 GT，非虚构 |
+| **MindCube** | **下载中（运行中）** | `lf2:/tmp/data/public/MLL-Lab_MindCube` 551/644 MB，代理限速 ~0.6–1 MB/s |
+| VSI-Bench / ReVSI / PointArena | 排队下载中 | 体积 5.337 / 4.539 / 1.155 GiB（`results/registry_probe/hf_probe.json`）；tmux `dl_public` 队列 |
+| SpatialScore / SpatialCorpus | 排队（带宽受限） | 14.726 / 68.58 GiB；当前代理 ~0.6–1 MB/s 需数十小时，未宣称已下载 |
+| ARKitScenes 3DOD | 阻塞 | 需 Apple 条款同意；适配器已完成并单测。R3D-Bench 的 GT bbox/mesh 可作替代真实度量来源（无 RGB） |
 | 3D-FRONT / 3D-FUTURE / Structured3D | 阻塞 | 需申请（表单/邮件） |
-| RefCOCO / PointArena | 部分 | 官方入口 `lichengunc/refer`（原 UNC 服务器已失效）与 `PointArena/pointarena-data` 数据契约已核实（982 题、`[x,y]` + mask 命中、1.155 GiB）；未下载 |
+| RefCOCO | 入口已核实 | `lichengunc/refer`（原 UNC 服务器已失效），未下载 |
+| **本地真实房源数据接入** | **只读扫描完成** | `deploy/scan_realestate.py` → `C:/Users/JLY/Desktop/房屋/realestate_scan/{scene_manifest.json,board.html,MIN_HUMAN_ANNOTATION.json}`：71 套/729 图/77 特征/22 户型图尺寸标注；严格分层 provenance，无虚构 GT，业务图片未上传/未入库 |
 
 ## S3 Baseline
 
@@ -41,6 +45,8 @@
 | Qwen 零样本 B 标签 | **完成（含负结果）** | 4/4 JSON、3/4 完整契约；3 景 MAPE 20.997%→19.992% |
 | Qwen 零样本 D 标注 | **完成（负结果）** | 9/9 JSON、7/8 视角契约、PCK@5 0/15 |
 | **Level-V Qwen 零样本（CV-Bench）** | **完成** | 20 题 accuracy 0.700（随机 0.4225），`results/S4_cvbench/qwen3vl_4b/` |
+| **Level-V CV-Bench 正式全量评测** | **运行中** | tmux `cv_full`，Qwen3-VL-4B，全 2638 题，`--per-task 9999` 契约不变，`results/S4_cvbench/qwen3vl_4b_full/`（qwen_calls.jsonl 逐题累积，已 960+ 题）；完成后出 report.json/table.md |
+| **近 5 篇空间推理论文精读（L0）** | **完成** | `docs/papers/01..05`：Seeing-Is-Not-Measuring、R3D、SpatialStack、PointRL、ViLaSR/SketchVLM；均为 L0 精读原文、未运行；官方入口记入 `BASELINE_REGISTRY.md` |
 | Qwen 直接尺寸预测 | 未开始 | 脚本就绪，未接入统一入口 |
 | 其余主干权重（Qwen2.5-VL-7B / 3-VL-8B / 3.5 / 3.6 / 3.8） | 未开始 | 合计约 185 GB，需排队 |
 | SAM3 / VGGT / MASt3R / ZoeDepth / DepthAnythingV2 | 未开始 | 仓库已核实，权重未下载 |
