@@ -27,8 +27,8 @@
 | CV-Bench 图像解包 | 完成 | **2638 张已全量落盘**（本轮复核 `lf2:/tmp/data/CV-Bench/img`） |
 | Level-V 统一契约与评测入口 | 完成 | `geofactor/data/cvbench.py`（`cvbench-1.0`）+ 5 项契约测试 |
 | **R3D-Bench（`facebook/r3d-bench`）** | **下载完成（4/4 parquet）** | `lf2:/tmp/data/public/facebook_r3d-bench`：QA 2950 题/57 序列、GT bbox 82M、seg 31M、mesh 217M；CC-BY-NC-4.0。不含 RGB 帧（来自 ADT，需另行授权） |
-| **R3D 真实尺寸 GT 审计** | **完成** | `results/S5_r3d_gt/gt_size_audit.json`：190 个真实 ADT mesh、11 类米制尺寸分布（mug 中位 0.0723 m 等）；`scripts/audit_r3d_gt.py` + `geofactor/data/r3dbench.py`。真实 GT，非虚构 |
-| **MindCube** | **下载中（运行中）** | `lf2:/tmp/data/public/MLL-Lab_MindCube` 551/644 MB，代理限速 ~0.6–1 MB/s |
+| **R3D 真实尺寸 GT 审计（已纠错）** | **完成** | **2026-12-01 纠错**：此前把 `meshes.metric_scale_*` 当物体真实尺寸是错误的（190/190 三轴相同=SAM3D 重建 mesh 的各向同性缩放，非 GT）。依官方代码 `facebookresearch/r3d` 逐项核实，改用 `gt_bboxes.obb_aabb`（`[xmin,xmax,ymin,ymax,zmin,zmax]`，米）为真值来源，global_how_long 226/226、how_much_longer_dim 226/226 交叉验证。重生成 `results/S5_r3d_gt/gt_size_audit.json`（5532 实例/111 类，`r3dbench-1.1`，含 `correction_note`）；容积 GT=ADT 真实 GLB 2mm 体素功能容积；evaluation-only 无 train split。完整证据 `docs/papers/06_r3d_contract_verification.md` |
+| **MindCube** | **下载完成 + 契约接入** | `lf2:/tmp/data/public/MLL-Lab_MindCube/data.zip` 615M，`/tmp/data/mindcube/data` 已解包 658M（1117 图组）；`geofactor/data/mindcube.py`（`mindcube-1.0`）+ 5 项单测；`scripts/run_mindcube_eval.py`。21K 题/1050 tinybench，MIT |
 | VSI-Bench / ReVSI / PointArena | 排队下载中 | 体积 5.337 / 4.539 / 1.155 GiB（`results/registry_probe/hf_probe.json`）；tmux `dl_public` 队列 |
 | SpatialScore / SpatialCorpus | 排队（带宽受限） | 14.726 / 68.58 GiB；当前代理 ~0.6–1 MB/s 需数十小时，未宣称已下载 |
 | ARKitScenes 3DOD | 阻塞 | 需 Apple 条款同意；适配器已完成并单测。R3D-Bench 的 GT bbox/mesh 可作替代真实度量来源（无 RGB） |
@@ -45,7 +45,8 @@
 | Qwen 零样本 B 标签 | **完成（含负结果）** | 4/4 JSON、3/4 完整契约；3 景 MAPE 20.997%→19.992% |
 | Qwen 零样本 D 标注 | **完成（负结果）** | 9/9 JSON、7/8 视角契约、PCK@5 0/15 |
 | **Level-V Qwen 零样本（CV-Bench）** | **完成** | 20 题 accuracy 0.700（随机 0.4225），`results/S4_cvbench/qwen3vl_4b/` |
-| **Level-V CV-Bench 正式全量评测** | **运行中** | tmux `cv_full`，Qwen3-VL-4B，全 2638 题，`--per-task 9999` 契约不变，`results/S4_cvbench/qwen3vl_4b_full/`（qwen_calls.jsonl 逐题累积，已 960+ 题）；完成后出 report.json/table.md |
+| **Level-V CV-Bench 正式全量评测** | **完成** | Qwen3-VL-4B，全 2638 题，`--per-task 9999` 契约不变；`results/S4_cvbench/qwen3vl_4b_full/{report.json,table.md,qwen_calls.jsonl}`：accuracy **0.8241**（随机 0.4180，2555/2638 解析），2D/Count 0.6891 / 2D/Relation 0.8292 / 3D/Depth 0.9417 / 3D/Distance 0.8783，2749.5 s。Level-V，不进 MAPE 主表 |
+| **Level-V MindCube 小样本评测** | **完成** | Qwen3-VL-4B，tinybench 每类 8 题（16 题，多视角空间推理）；`results/S5_mindcube/qwen3vl_4b_tiny/` accuracy **0.4375**（随机 0.25，16/16 解析）。样本量小仅契约打通，Level-V 不进 MAPE 主表 |
 | **近 5 篇空间推理论文精读（L0）** | **完成** | `docs/papers/01..05`：Seeing-Is-Not-Measuring、R3D、SpatialStack、PointRL、ViLaSR/SketchVLM；均为 L0 精读原文、未运行；官方入口记入 `BASELINE_REGISTRY.md` |
 | Qwen 直接尺寸预测 | 未开始 | 脚本就绪，未接入统一入口 |
 | 其余主干权重（Qwen2.5-VL-7B / 3-VL-8B / 3.5 / 3.6 / 3.8） | 未开始 | 合计约 185 GB，需排队 |
@@ -64,6 +65,9 @@
 | 多设置（RGB-only / +户型 / +深度 / 已知位姿） | 合成链路上已实现 4 种因子开关 |
 | Level-M 与 Level-V 分层禁止混排 | 完成（写入 `REVIEW/S4_real_data/INDEX.md`） |
 | Level-V 基准可靠性风险登记 | 完成（ReVSI 论文指出 VSI-Bench 标注漂移/帧采样失效，`docs/BASELINE_REGISTRY.md` §8.1） |
+| **R3D 数据契约官方核实** | **完成** | `docs/papers/06_r3d_contract_verification.md`：metric_scale 是 SAM3D 重建 mesh 缩放非 GT；obb_aabb=米制 ADT GT box（226/226 交叉验证）；容积=ADT GLB 2mm 体素功能容积；evaluation-only 无 train split。`r3dbench-1.1` + 4 项新单测 |
+| **本地房源研究场景筛选（5-10 套）** | **完成** | `deploy/select_research_scenes.py` → `realestate_scan/{research_scenes.json,research_scenes_preview.html}`：71 套按六维度打分选 8 套；户型/尺度/多视角/家具/标注可达，独立 GT 全为 False（诚实声明无真值）；10 套能力矩阵；只读预览 |
+| **需用户授权数据官方入口清单** | **完成** | `docs/DATA_ACCESS_ACTIONS.md`：ARKitScenes 3DOD（按 video_id 渐进下载）、ADT（CDN JSON + aria_dataset_downloader，1→3→10 序列）、3D-FRONT/FUTURE（天池已 404 + gated 镜像）、Structured3D（表单+ToU）、Qwen3.5 分片超时说明。授权链接不入库 |
 
 ## S5 四条线方法
 
@@ -95,5 +99,5 @@
 | **正式实验矩阵与执行状态** | **完成（`docs/07_实验矩阵.md`）** |
 | 权威登记表 / 交接记录 | 完成（`docs/BASELINE_REGISTRY.md`、`docs/AI_HANDOFF.md`） |
 | GitHub 两仓 | 完成（已推送，两仓本地与 `origin/main` 一致；最新提交以 `git log -1` 为准） |
-| 两仓单测 | 完成（**ABC 43 项 / ABCD 50 项**全通过，本轮新增 checkpoint 5 项） |
+| 两仓单测 | 完成（**ABC 57 项 / ABCD 64 项**全通过；本轮新增 r3dbench 4 项 + mindcube 5 项） |
 | **checkpoint 级恢复** | **完成**：`geofactor/checkpoint.py`（append-only jsonl + 原子 state + spec 指纹 + 崩溃半行原子压缩）、`tests/test_checkpoint.py`（5 项）、`scripts/run_benchmark.py --checkpoint-dir`；三阶段中断-恢复演示 `results/infra_checkpoint/recovery_check.json`（`rows_equal_excluding_elapsed: true`） |

@@ -1,0 +1,521 @@
+{
+  "meta": {
+    "level": "V",
+    "contract_version": "mindcube-1.0",
+    "benchmark": "MindCube",
+    "source": "MLL-Lab/MindCube (MIT)",
+    "data_root": "/tmp/data/mindcube/data",
+    "split": "tinybench",
+    "n_annotations": 1050,
+    "n_subset": 16,
+    "per_task": 8,
+    "seed": 42,
+    "has_metric_size_gt_m": false,
+    "metric_main_table": "NOT APPLICABLE - accuracy cannot be compared with MAPE",
+    "elapsed_s": 31.2
+  },
+  "score": {
+    "level": "V",
+    "contract_version": "mindcube-1.0",
+    "has_metric_size_gt_m": false,
+    "n": 16,
+    "n_parsed": 16,
+    "accuracy": 0.4375,
+    "random_baseline": 0.25
+  },
+  "audit": {
+    "contract_version": "mindcube-1.0",
+    "level": "V",
+    "source": "MLL-Lab/MindCube (MIT)",
+    "n_questions": 1050,
+    "n_images_total": 3307,
+    "by_category": {
+      "linear": 250,
+      "perpendicular": 800
+    },
+    "by_type": {
+      "0_frame": 140,
+      "1": 13,
+      "1_frame": 140,
+      "2": 125,
+      "2_frame": 149,
+      "3": 112,
+      "3_frame": 145,
+      "general": 26,
+      "three_view": 200
+    },
+    "has_metric_size_gt_m": false,
+    "gt_is_real": "synthetic rendered scenes; no physical measurement GT",
+    "fabricated_gt": false
+  },
+  "records": [
+    {
+      "uid": "around_75a7a3f3801e0d1399908b251b9b5c3b0fee8c954db8c832765b4a49bec857ac_q4_1",
+      "category": [
+        "linear",
+        "P-O",
+        "meanwhile",
+        "level2"
+      ],
+      "qtype": "2",
+      "gold": "A",
+      "pred": "A",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "Round table"
+        ],
+        [
+          "B",
+          "Wicker chair"
+        ]
+      ],
+      "response": "A",
+      "error": null
+    },
+    {
+      "uid": "around_fac184210decc5fb0df8afd4962543bbce7f6e461ee413c3c949d2e783b4fa21_q2_5",
+      "category": [
+        "linear",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "3",
+      "gold": "A",
+      "pred": "B",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Yes"
+        ],
+        [
+          "B",
+          "No."
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "around_4a0b0219bbf9862766e8fdbb860d565b07ec53baa798820bbc309dc912539887_q1_2",
+      "category": [
+        "linear",
+        "P-P",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "2",
+      "gold": "D",
+      "pred": "D",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "Directly right"
+        ],
+        [
+          "B",
+          "Directly left"
+        ],
+        [
+          "C",
+          "Diagonally forward and left"
+        ],
+        [
+          "D",
+          "Diagonally forward and right"
+        ]
+      ],
+      "response": "D",
+      "error": null
+    },
+    {
+      "uid": "around_1be0927f8925c30aa632ee35e0513d8d4ae4a77092330fed20757d92568fe6e0_q2_2",
+      "category": [
+        "linear",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "2",
+      "gold": "A",
+      "pred": "A",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "Yes"
+        ],
+        [
+          "B",
+          "No."
+        ]
+      ],
+      "response": "A",
+      "error": null
+    },
+    {
+      "uid": "around_94994cfe3389f265a1c70d8133cec11987b5f4cef7ada4b272e15bcd99b4113b_q2_2",
+      "category": [
+        "linear",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "2",
+      "gold": "B",
+      "pred": "B",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "No."
+        ],
+        [
+          "B",
+          "Yes"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "around_9274bb2a4de53e920d7df25176a499262a882fd2aa73f3b8d397896f77c1e906_q2_1",
+      "category": [
+        "linear",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "2",
+      "gold": "B",
+      "pred": "A",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "No."
+        ],
+        [
+          "B",
+          "Yes"
+        ]
+      ],
+      "response": "A",
+      "error": null
+    },
+    {
+      "uid": "around_1f58c8b24b074b276dfdb3fbd5f13173d1bcecd4ef3c0769ddcb52fbbe9bcad6_q1_4",
+      "category": [
+        "linear",
+        "P-P",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "3",
+      "gold": "C",
+      "pred": "B",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Directly left"
+        ],
+        [
+          "B",
+          "Diagonally forward and right"
+        ],
+        [
+          "C",
+          "Diagonally forward and left"
+        ],
+        [
+          "D",
+          "Directly right"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "around_56250ce855b3be27ad8809f5b96c961a7c0e9fe69194948242cac964c15a93e2_q1_2",
+      "category": [
+        "linear",
+        "P-P",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "3",
+      "gold": "B",
+      "pred": "B",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "Directly right"
+        ],
+        [
+          "B",
+          "Diagonally forward and right"
+        ],
+        [
+          "C",
+          "Diagonally forward and left"
+        ],
+        [
+          "D",
+          "Directly left"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "among_group388_q1_2_1",
+      "category": [
+        "perpendicular",
+        "P-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "1_frame",
+      "gold": "B",
+      "pred": "C",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Black chair"
+        ],
+        [
+          "B",
+          "Brown wall"
+        ],
+        [
+          "C",
+          "Display shelves and window"
+        ],
+        [
+          "D",
+          "Window"
+        ]
+      ],
+      "response": "C",
+      "error": null
+    },
+    {
+      "uid": "among_32c0925b3c1d2f1bc0a41f62eff0ee4ad990fd816e90ba64757d1c09e3d9aaf0_q0_1_2",
+      "category": [
+        "perpendicular",
+        "P-P",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "0_frame",
+      "gold": "B",
+      "pred": "D",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Directly left"
+        ],
+        [
+          "B",
+          "Diagonally forward and right"
+        ],
+        [
+          "C",
+          "Directly right"
+        ],
+        [
+          "D",
+          "Diagonally forward and left"
+        ]
+      ],
+      "response": "D",
+      "error": null
+    },
+    {
+      "uid": "among_group007_q3_5_2",
+      "category": [
+        "perpendicular",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "3_frame",
+      "gold": "B",
+      "pred": "D",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Black sofa"
+        ],
+        [
+          "B",
+          "Door"
+        ],
+        [
+          "C",
+          "Window"
+        ],
+        [
+          "D",
+          "Display shelves and table"
+        ]
+      ],
+      "response": "D",
+      "error": null
+    },
+    {
+      "uid": "among_group646_q1_2_2",
+      "category": [
+        "perpendicular",
+        "P-O",
+        "sequence",
+        "self"
+      ],
+      "qtype": "1_frame",
+      "gold": "A",
+      "pred": "B",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Yes"
+        ],
+        [
+          "B",
+          "No"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "rotation_group015_q2_6",
+      "category": [
+        "perpendicular",
+        "PO",
+        "rotation",
+        "self"
+      ],
+      "qtype": "three_view",
+      "gold": "A",
+      "pred": "C",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "green cabinet"
+        ],
+        [
+          "B",
+          "window and brown cabinet"
+        ],
+        [
+          "C",
+          "several pictures"
+        ]
+      ],
+      "response": "C",
+      "error": null
+    },
+    {
+      "uid": "among_group007_q1_5_1",
+      "category": [
+        "perpendicular",
+        "O-O",
+        "meanwhile",
+        "self"
+      ],
+      "qtype": "1_frame",
+      "gold": "C",
+      "pred": "B",
+      "correct": false,
+      "choices": [
+        [
+          "A",
+          "Display shelves and table"
+        ],
+        [
+          "B",
+          "Black sofa"
+        ],
+        [
+          "C",
+          "Door"
+        ],
+        [
+          "D",
+          "Window"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "rotation_group007_q3_5",
+      "category": [
+        "perpendicular",
+        "PO",
+        "rotation",
+        "self"
+      ],
+      "qtype": "three_view",
+      "gold": "B",
+      "pred": "B",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "A stack of boxes"
+        ],
+        [
+          "B",
+          "Bicycle"
+        ],
+        [
+          "C",
+          "Black shoes shelf"
+        ]
+      ],
+      "response": "B",
+      "error": null
+    },
+    {
+      "uid": "rotation_group002_q1_3",
+      "category": [
+        "perpendicular",
+        "PO",
+        "rotation",
+        "self"
+      ],
+      "qtype": "three_view",
+      "gold": "C",
+      "pred": "C",
+      "correct": true,
+      "choices": [
+        [
+          "A",
+          "Monitors on desk"
+        ],
+        [
+          "B",
+          "Black sofa and window"
+        ],
+        [
+          "C",
+          "Blue bin and black bag"
+        ]
+      ],
+      "response": "C",
+      "error": null
+    }
+  ]
+}

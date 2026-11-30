@@ -22,16 +22,18 @@ SHARED = [
     "geofactor/providers/qwen.py", "geofactor/providers/plan_reader.py",
     "geofactor/providers/sam.py", "geofactor/providers/lines.py", "geofactor/providers/cloud.py",
     "geofactor/data/arkitscenes.py", "geofactor/data/cvbench.py", "geofactor/data/r3dbench.py",
+    "geofactor/data/mindcube.py",
     "geofactor/checkpoint.py",
     "scripts/build_dataset.py", "scripts/run_benchmark.py", "scripts/run_qwen_evidence.py",
     "scripts/build_sft_data.py", "scripts/train_qwen_sft.py", "scripts/qwen_smoke.py",
     "scripts/run_cvbench_eval.py", "scripts/run_calibration.py", "scripts/run_multistart.py",
-    "scripts/audit_r3d_gt.py",
+    "scripts/audit_r3d_gt.py", "scripts/run_mindcube_eval.py",
     "tests/test_reassoc.py", "tests/test_cvbench.py", "tests/test_checkpoint.py", "tests/test_r3dbench.py",
+    "tests/test_mindcube.py",
     "configs/p1_cover.json", "deploy/download_cvbench.sh", "deploy/build_cvbench_images.py", "deploy/run_cvbench_qwen.sh",
     "deploy/probe_hf_registry.py", "deploy/download_public_benchmarks.sh",
-    "deploy/run_cvbench_full.sh", "deploy/scan_realestate.py",
-    "docs/BASELINE_REGISTRY.md", "TASKS.md", "REVIEW/S4_real_data/INDEX.md",
+    "deploy/run_cvbench_full.sh", "deploy/scan_realestate.py", "deploy/select_research_scenes.py",
+    "docs/BASELINE_REGISTRY.md", "docs/DATA_ACCESS_ACTIONS.md", "TASKS.md", "REVIEW/S4_real_data/INDEX.md",
 ]
 
 # Whole directories shared byte-for-byte (each *.md file inside).

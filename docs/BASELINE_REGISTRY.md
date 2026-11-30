@@ -52,7 +52,7 @@ Qwen3.5/3.6/3.8 的 `config.json` 均含 `vision_config`、`image_token_id`，�
 | **G²VLM** | **`InternRobotics/G2VLM`**（Apache-2.0；权重 `InternRobotics/G2VLM-2B-MoT`，基于 Qwen2-VL-2B） | RGB→3D 几何 + 空间推理 | 仓库名已核实；**未下载/未运行**（此前 `g2vlm/G2VLM` 404 属仓库名错误） |
 | 单目度量深度 | `isl-org/ZoeDepth`（OK）、`DepthAnything/Depth-Anything-V2`（OK） | RGB→深度 | 未运行 |
 | **Seeing-Is-Not-Measuring** | arXiv:2609.29073（TUM，无官方代码入口发现） | ReVSI-Bench ARKitScenes 子集 + Qwen3.5-4B + 几何工具 | **L0 已精读**（`docs/papers/01_tool_augmented_metric_reasoning.md`）；未复现。关键结论：object size 受检测器框边长限制，GT 框工具 0.97 MRA 但最佳真实检测器仅 0.61 vs 无工具 0.58——直接支持本项目"深度/联合优化恶化尺寸"的 A 线机制 |
-| **R3D** | **`facebookresearch/r3d`**（本轮 HTTP 200 核实）+ 数据 `facebook/r3d-bench`（0.321 GiB，非 gated，CC-BY-NC-4.0） | Aria Digital Twin 57 段 RGB-D；SAM3 分割+深度提升+多视图一致性+KNN+SAM3D mesh+8 工具 | **L0 已精读**（`docs/papers/02_r3d.md`）；代码未运行。数据 `facebook/r3d-bench` 正在 lf2 下载（`/tmp/data/public/facebook_r3d-bench`）。结果与本项目 A/D/C 线同构，最高优先复现 |
+| **R3D** | **`facebookresearch/r3d`**（本轮 HTTP 200 核实，已克隆到 lf2 `/tmp/data/r3d_official_code`）+ 数据 `facebook/r3d-bench`（0.321 GiB，非 gated，CC-BY-NC-4.0） | Aria Digital Twin 57 段 RGB-D；SAM3 分割+深度提升+多视图一致性+KNN+SAM3D mesh+8 工具 | **L0 已精读**（`docs/papers/02_r3d.md`）；**数据契约已依官方代码逐项核实**（`docs/papers/06_r3d_contract_verification.md`，2026-12-01）：metric_scale 是 SAM3D 重建 mesh 的各向同性缩放、**非 GT**（190/190 三轴相同），真实尺寸 GT=`gt_bboxes.obb_aabb`（米，226/226 交叉验证），容积 GT=ADT 真实 GLB 2mm 体素功能容积，evaluation-only 无 train split。GT 审计已重生成（5532 实例/111 类，`r3dbench-1.1`）。**代码管线未运行**；完整 VLM 工具推理待 ADT RGB 授权。结果与本项目 A/D/C 线同构，最高优先复现 |
 | LocateAnything3D / HiSpatial | 未核实 | — | 未开始：需先定位官方实现 |
 
 **A 线本轮机制结论（已运行）**：cover 单向轮廓残差在 n=8 上把 A 从 18.83% 降到 **14.92%**、
@@ -142,9 +142,9 @@ bootstrap 95% CI 30.28%–72.80%）。无错误 val（6 景）上接受率 **0.0
 
 | 数据集 | 正确 ID / 来源 | 规模 | 状态 |
 |---|---|---|---|
-| **CV-Bench** | `nyu-visionx/CV-Bench`，apache-2.0 | 标注 jsonl 2638 题（1.9 MB）+ 图像 parquet 405 MB | **Level-V 契约与首个零样本评测已完成**：20 题分层子集，Qwen3-VL-4B-Instruct accuracy **0.700**（随机基线 0.4225，19/20 解析成功），见 `results/S4_cvbench/qwen3vl_4b/report.json`。此前"141 MB 已下载"仅指 `.incomplete` 缓存，已更正；parquet 由 `deploy/download_cvbench.sh` 补齐，图像按 `deploy/build_cvbench_images.py` 精确解包（**全量 2638 张已解包完成**，2026-11-30 23:20 复核 `lf2:/tmp/data/CV-Bench/img`）。**该 accuracy 属 Level-V，不得与 MAPE 混排** |
+| **CV-Bench** | `nyu-visionx/CV-Bench`，apache-2.0 | 标注 jsonl 2638 题（1.9 MB）+ 图像 parquet 405 MB | **Level-V 契约 + 全量零样本评测已完成**：**2638 题全量**（per_task=9999, seed=42），Qwen3-VL-4B-Instruct **accuracy 0.8241**（随机 0.4180，2555/2638 解析成功，未解析计错），2D/Count 0.6891 / 2D/Relation 0.8292 / 3D/Depth 0.9417 / 3D/Distance 0.8783；见 `results/S4_cvbench/qwen3vl_4b_full/{report.json,table.md,qwen_calls.jsonl}`（2749.5 s，lf2 RTX4090）。此前 20 题子集 0.700 是契约打通的小样本，现由全量取代。此前"141 MB 已下载"仅指 `.incomplete` 缓存，已更正；parquet 由 `deploy/download_cvbench.sh` 补齐，图像按 `deploy/build_cvbench_images.py` 精确解包。**该 accuracy 属 Level-V，不得与 MAPE 混排；不构成外部论文复现** |
 | VSI-Bench | `nyu-visionx/VSI-Bench`（apache-2.0，§8 API 200） | **5.337 GiB / 10 文件** | 未下载（体积已实测）。注意：ReVSI 论文指出 VSI-Bench 的 3D 标注漂移与帧采样会使部分 GT 失效，选作 Level-V 基准前须评估 |
-| MindCube | `MLL-Lab/MindCube`（mit；另有 `yinbq/MindCube`） | **0.600 GiB / 3 文件** | 未下载（体积已实测） |
+| MindCube | `MLL-Lab/MindCube`（mit；另有 `yinbq/MindCube`） | **0.600 GiB / 3 文件** | **下载 + 契约接入 + 首个零样本评测完成**：data.zip 615M 已解包（1117 图组），`geofactor/data/mindcube.py`（`mindcube-1.0`）+ 5 单测，`scripts/run_mindcube_eval.py`。21,154 题/1050 tinybench，多视角空间心理建模。Qwen3-VL-4B tinybench 16 题（每类 8）accuracy **0.4375**（随机 0.25，16/16 解析），`results/S5_mindcube/qwen3vl_4b_tiny/`；样本量小，仅契约打通，Level-V 不进 MAPE 主表 |
 | **ReVSI**（此前写作 "ReVSI-Bench"） | **官方 = `3dlg-hcvc/ReVSI`**（apache-2.0，ICML 2026；代码 `3dlg-hcvc/revsi`） | **4.539 GiB / 12 文件** | **官方对应关系已核实**；此前 `ReVSI/ReVSI-Bench` 401 属 id 错误；子集 16/32/64/all-frame；`sgp-bench/rev_sit_*`、`DreamMr/ReVSI` 为疑似第三方，不作官方入口。未下载/未运行 |
 | **SpatialScore** | **官方 = `haoningwu/SpatialScore`**（CVPR 2026 Highlight，arXiv 2505.17012；代码 `haoningwu3639/SpatialScore`；训练语料 `haoningwu/SpatialCorpus`） | **14.726 GiB / 6 文件**（Corpus **68.580 GiB / 3 文件**） | **官方对应关系已核实**；约 5K 人工校验样本 / 30 任务，评测文件 `SpatialScore_benchmark.ndjson`；最终 accuracy 需 rule-based + GPT-OSS-20B 答案抽取，依赖 vllm 0.11 / torch 2.8 / 双 GPU。此前 `SpatialScore/SpatialScore` 401 属 id 错误；未下载/未运行 |
 | ARKitScenes 3DOD | Apple 官方页面需同意条款后给下载脚本 | 1.6 TB（3DOD 子集较小） | 阻塞：需 license 同意；适配器已写并单测 |
@@ -157,18 +157,21 @@ bootstrap 95% CI 30.28%–72.80%）。无错误 val（6 景）上接受率 **0.0
 - **Level M（度量三维度量逆问题）**：主表指标为每轴相对误差 / MAPE（米）。
   当前只有程序化合成集；真实数据需 ARKitScenes 3DOD / 3D-FRONT，**授权阻塞**。
 - **Level V（VLM 空间推理 VQA）**：主表指标为 accuracy。
-  CV-Bench / VSI-Bench / MindCube 属此层；`geofactor/data/cvbench.py` 是唯一加载/抽取/评分入口，
-  固定分层子集、统一 prompt 后缀、统一答案解析、统一评分，**且明确声明 `has_metric_gt=False`**。
+  CV-Bench / VSI-Bench / MindCube 属此层；CV-Bench 用 `geofactor/data/cvbench.py`（`cvbench-1.0`），
+  MindCube 用 `geofactor/data/mindcube.py`（`mindcube-1.0`），各自固定分层子集、统一 prompt 后缀、
+  统一答案解析、统一评分，**且明确声明 `has_metric_size_gt_m=False`**；两套契约不得混排、不得进入 Level-M MAPE 主表。
 - 两层**不得出现在同一排行榜**。CV-Bench 的 `target_size` 在 805/2638 条记录上是
   **像素面积**（实测样本值如 283.0），其余为 `null`；全部记录都**没有米制绝对尺寸、
   相机位姿、深度图或实例掩膜**，因此不能提供 Level-M 真值。
   数据审计：`results/S4_cvbench/dataset_audit.json`；契约检查：
   `results/S4_cvbench/contract_check/`（含 `subset_manifest.json` 与解包前的 `BLOCKED.json`，
-  该阻塞已解除，文件保留作为状态历史）。首个 Level-V 实测：
-  `results/S4_cvbench/qwen3vl_4b/report.json`（20 题，accuracy 0.700，随机 0.4225；
-  2D/Count 0.400、2D/Relation 0.800、3D/Depth 0.800、3D/Distance 0.800；
-  lf2 GPU 5，18.4 s，19/20 答案解析成功）。**样本量小，只是契约打通的首个 baseline，
-  不构成论文成绩，也不代表任何外部论文的复现。**
+  该阻塞已解除，文件保留作为状态历史）。首个 Level-V 实测（契约打通小样本）：
+  `results/S4_cvbench/qwen3vl_4b/report.json`（20 题，accuracy 0.700，随机 0.4225）。
+  **全量 Level-V 实测（2026-12-01 完成）**：
+  `results/S4_cvbench/qwen3vl_4b_full/report.json`（2638 题，accuracy **0.8241**，随机 0.4180，
+  2555/2638 解析成功；2D/Count 0.6891、2D/Relation 0.8292、3D/Depth 0.9417、3D/Distance 0.8783；
+  lf2 RTX4090，2749.5 s）。两者都是本项目统一契约下的零样本 baseline，
+  **不构成论文成绩，也不代表任何外部论文的复现；不得进入 Level-M MAPE 主表。**
 
 ## 7. 复现等级结论
 
@@ -233,8 +236,11 @@ Qwen3-VL-4B 的零样本推理是**本项目统一契约下的实测**，不构�
 `01_tool_augmented_metric_reasoning.md`（Seeing Is Not Measuring，arXiv:2609.29073）、
 `02_r3d.md`（R3D，arXiv:2607.02921，官方代码 `facebookresearch/r3d` + 数据 `facebook/r3d-bench`）、
 `03_spatialstack.md`（SpatialStack，arXiv:2603.27437）。均为 **L0：精读原文，未运行**。
-R3D-Bench 数据已开始下载。其余论文（Think-with-3D、3DThinker、Parsing-Visual-Latents、
-Spatial-Zero、PointRL、DiG、SketchVLM、ViLaSR 等）原文仍未打开，仍为 L0 未开始。
+R3D-Bench 数据已下载完成，且于 2026-12-01 依官方代码完成数据契约逐项核实
+（`docs/papers/06_r3d_contract_verification.md`；纠正了 metric_scale 误作 GT 的错误）。
+其余论文（Think-with-3D、3DThinker、Parsing-Visual-Latents、
+Spatial-Zero、DiG、SketchVLM 等）原文仍未打开，仍为 L0 未开始；
+PointRL、ViLaSR 已有精读笔记（`04_pointrl.md`、`05_vilasr.md`，L0 未运行）。
 
 **网络带宽限制（2026-12-01 实测）**：本地 7890 代理与 lf2 反向隧道下载速度均约
 **0.6–1.0 MB/s**（代理服务本身限速，非隧道开销）。据此：

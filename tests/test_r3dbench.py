@@ -46,6 +46,31 @@ class TestR3DBenchContract(unittest.TestCase):
         self.assertEqual(a["by_eval_metric"]["percentage_error"], 1)
         self.assertEqual(a["by_eval_metric"]["accuracy"], 1)
 
+    def test_audit_declares_correct_gt_source_and_no_train_split(self):
+        a = r3dbench.audit([_qa()])
+        self.assertIn("obb_aabb", a["gt_size_source"])
+        self.assertIn("functional", a["volume_gt_source"])
+        self.assertIn("NOT", a["metric_scale_is_not_gt"])
+        self.assertTrue(a["evaluation_only_no_train_split"])
+
+    def test_bbox_dimensions_obb_aabb_semantics(self):
+        # [xmin,xmax,ymin,ymax,zmin,zmax] -> (dx,dy,dz), metres.
+        d = r3dbench.bbox_dimensions([-0.1, 0.2, 0.0, 0.13, -0.14, 0.14])
+        self.assertAlmostEqual(d[0], 0.3)
+        self.assertAlmostEqual(d[1], 0.13)
+        self.assertAlmostEqual(d[2], 0.28)
+        self.assertAlmostEqual(r3dbench.longest_dimension([-0.1, 0.2, 0.0, 0.13, -0.14, 0.14]), 0.3)
+
+    def test_bbox_dimensions_rejects_malformed(self):
+        self.assertIsNone(r3dbench.bbox_dimensions([0.2, 0.1, 0, 1, 0, 1]))  # negative extent
+        self.assertIsNone(r3dbench.bbox_dimensions([0, 0, 0, 1, 0, 1]))       # zero extent
+        self.assertIsNone(r3dbench.bbox_dimensions(None))
+
+    def test_metric_scale_is_explicitly_not_gt(self):
+        # The isotropic SAM3D mesh scale must never be presented as object size.
+        self.assertIn("metric_scale", r3dbench.NOT_GT)
+        self.assertIn("NOT", r3dbench.NOT_GT)
+
 
 if __name__ == "__main__":
     unittest.main()

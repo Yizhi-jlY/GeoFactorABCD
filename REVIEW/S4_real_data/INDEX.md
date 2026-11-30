@@ -6,6 +6,15 @@
 
 ## 00 · 结论
 
+0. **R3D-Bench GT 来源核实与纠错（2026-12-01）**：此前 `S5_r3d_gt/gt_size_audit.json`
+   把 `meshes.metric_scale_*` 当成物体真实长宽高，**错误，已作废**。依据官方代码
+   `facebookresearch/r3d` 与 parquet 实测确认：`metric_scale_*` 是 SAM3D **重建 mesh**
+   的各向同性缩放（190/190 个 mesh 三轴完全相同），**不是 GT**；真实尺寸 GT 来自
+   `gt_bboxes.obb_aabb`（`[xmin,xmax,ymin,ymax,zmin,zmax]`，米），已用
+   global_how_long 226/226、how_much_longer_dim 226/226 交叉验证。容积 GT 来自
+   ADT 真实 GLB 的 2mm 体素功能容积。R3D-Bench 为 evaluation-only，无训练 split。
+   完整证据 `docs/papers/06_r3d_contract_verification.md`；审计产物已重生成
+   （5532 实例 / 111 类，含 `correction_note`）。契约版本升至 `r3dbench-1.1`。
 1. 建立两层基准并**禁止混排**：Level-M 用每轴相对误差 / MAPE（米）；Level-V 用
    multiple-choice accuracy。两者指标定义、数据域、真值类型都不同。
 2. CV-Bench 是唯一已落盘的真实公开数据，属于 **Level-V**。它**没有米制绝对尺寸、
@@ -72,8 +81,9 @@ Level-V 的统一性由 `geofactor/data/cvbench.py`（契约版本 `cvbench-1.0`
 | 标注 jsonl 落盘 | **完成** | 2638 题，两个文件 SHA-256 已记录 |
 | 图像 parquet 落盘 | **完成** | 405 MB，tmux `dl_cvbench` 日志 `CVBENCH_PARQUET_DONE` |
 | 固定 20 题子集图像解包 | **完成** | 子集脚本 `SUBSET_EXTRACT_DONE written 19 skipped 1`，`missing []` |
-| 全量图像解包 | **运行中** | tmux `cvb_extract`（全量 2638 张，与评测无关） |
-| **Level-V Qwen3-VL-4B 零样本评测** | **完成** | `results/S4_cvbench/qwen3vl_4b/report.json`：20 题、accuracy **0.700**、随机基线 0.4225；2D/Count 0.400、2D/Relation 0.800、3D/Depth 0.800、3D/Distance 0.800；lf2 最空闲 GPU（5 号），18.4 s，19/20 解析成功 |
+| 全量图像解包 | **完成** | 全量 2638 张已落盘 `lf2:/tmp/data/CV-Bench/img` |
+| Level-V Qwen3-VL-4B 零样本评测（20 题契约小样本） | **完成** | `results/S4_cvbench/qwen3vl_4b/report.json`：20 题 accuracy 0.700，随机 0.4225 |
+| **Level-V Qwen3-VL-4B 零样本评测（全量 2638 题）** | **完成（2026-12-01）** | `results/S4_cvbench/qwen3vl_4b_full/{report.json,table.md,qwen_calls.jsonl}`：accuracy **0.8241**、随机 0.4180，2555/2638 解析成功；2D/Count 0.6891、2D/Relation 0.8292、3D/Depth 0.9417、3D/Distance 0.8783；lf2 RTX4090，2749.5 s。**Level-V，不进入 MAPE 主表，不代表外部论文复现** |
 | Level-M 真实数据（ARKitScenes 3DOD / 3D-FRONT） | **阻塞** | Apple 条款同意 / 申请表单；适配器 `geofactor/data/arkitscenes.py` 已单测 |
 
 ## 07 · 证据路径与命令
