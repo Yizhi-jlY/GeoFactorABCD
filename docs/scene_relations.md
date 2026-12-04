@@ -117,3 +117,6 @@ To run it as an optional step after the normal V2.5 metric workflow, supply
 `--scene-relations-config <qualitative-relations.json>`. The base V2.5 prediction
 is frozen first; relation-derived artifacts are written as a separate child
 directory afterward.
+
+The next experimental track is **V3 LoRA-GRPO**; its training/data gates and
+reward design are documented in [V3_LORA_GRPO_PROTOCOL.md](V3_LORA_GRPO_PROTOCOL.md).

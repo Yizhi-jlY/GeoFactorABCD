@@ -1,0 +1,59 @@
+version: GeoFactor OfficeBlind V3
+status: PLANNED_NO_TRAINING
+parent_version: OfficeBlind_V2.5
+base_model:
+  model_id: null
+  local_path: null
+  revision_sha: null
+  verified_revision_file: null
+  architecture_contract_status: NOT_CHECKED
+adapter:
+  method: LoRA
+  rank_sweep: [8, 16]
+  alpha_rule: 2 * rank
+  dropout: 0.05
+  target_modules: DISCOVER_FROM_VERIFIED_MODEL_MODULES
+  train_vision_tower: false
+  trainable_parameter_count: null
+rl:
+  algorithm: GRPO
+  trainer: TRL_GRPOTrainer_OR_VERIFIED_CUSTOM
+  num_generations: 4
+  reward_contract: config/v3_scene_relation_reward_template.yaml
+  status: NOT_IMPLEMENTED_FOR_VERIFIED_QWEN35_CHECKPOINT
+data:
+  training_sources:
+    - public_dataset_training_split_only
+    - synthetic_scene_train_split
+  split_unit: scene_or_house_id
+  office_235_photos: held_out_inference_or_final_evaluation_only
+  office_furniture_measurements: FORBIDDEN_FOR_TRAINING_AND_REWARD
+  sealed_evaluator: READ_ONLY_AFTER_V3_OUTPUT_FREEZE
+  scene_overlap_across_train_val_test: forbidden
+evaluation:
+  baselines:
+    - V2.5_base
+    - Qwen35_zero_shot_plus_physics
+    - Qwen35_LoRA_SFT_plus_physics
+    - Qwen35_LoRA_GRPO_plus_physics
+    - deterministic_physics_only
+  primary_metrics:
+    - object_precision_recall
+    - cross_view_IDF1
+    - relation_precision_recall_F1
+    - 3D_box_IoU
+    - center_position_error
+    - yaw_MAE
+    - per_axis_dimension_MAE_MAPE
+    - guard_residual_and_risk_coverage
+  seeds: [42, 43, 44]
+  test_access: after_adapter_and_prediction_freeze_only
+compute:
+  gpu_training_authorized: false
+  admission_policy: require_explicit_authorization_and_successful_P0_memory_profile
+  p0_required:
+    - single_image_and_multi_image_processor_contract
+    - one_batch_forward_backward
+    - LoRA_target_module_verification
+    - peak_VRAM_and_step_time
+    - GRPO_four_sample_rollout_and_reward_trace

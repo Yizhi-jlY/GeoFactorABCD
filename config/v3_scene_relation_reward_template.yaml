@@ -1,0 +1,26 @@
+schema_version: 1.0
+status: WEIGHTS_UNSET_PENDING_P0_VALIDATION
+allowed_outputs:
+  - qualitative_scene_relations
+  - visibility_and_hidden_part_labels
+  - missed_2d_instance_candidates
+forbidden_outputs:
+  - metric_dimensions
+  - free_form_3d_coordinates
+  - unbounded_pose_deltas
+components:
+  json_and_known_id_validity: null
+  relation_precision_recall_F1_on_public_train_labels: null
+  visibility_hidden_part_score: null
+  object_recall_precision_tradeoff: null
+  training_fit_geometry_improvement: null
+  source_disjoint_guard_improvement: null
+  calibrated_abstention: null
+  hallucinated_relation_or_id_penalty: null
+  inference_and_solver_cost: null
+acceptance:
+  require_fit_and_guard_improvement: true
+  holdout_grouping_unit: video_or_photo_source_group
+  reject_if_unknown_object_id: true
+  reject_if_test_or_sealed_data_in_reward: true
+  reject_if_metric_or_pose_values_generated_by_qwen: true
