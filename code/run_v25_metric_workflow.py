@@ -139,7 +139,7 @@ def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dic
     geometry_refinement_path=ROOT/"geometry_refinement_manifest.json"
     if geometry_refinement_path.is_file():
         refinement=read_json(geometry_refinement_path)
-        geometry_line=("- Geometry was reprocessed from cached V2.1 blind Qwen/SAM/point-cloud outputs using the category-based geometry rule; "
+        geometry_line=("- Geometry was reprocessed from cached V2.1 blind model outputs using category-based model selection and robust complete-view extent fusion; "
                        f"source V2.1 freeze SHA-256 `{refinement.get('source_v21_freeze_sha256')}`. "
                        "No Qwen, SAM3, UniDepth or VGGT forward pass was rerun.")
     else:
