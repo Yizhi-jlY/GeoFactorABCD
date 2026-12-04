@@ -136,6 +136,14 @@ def _merge_viewer_prediction(run_root: Path) -> Path:
 def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dict[str, Any],
                       viewer_manifest: dict[str, Any]) -> None:
     route = read_json(run_root / "scale_route.json")
+    geometry_refinement_path=ROOT/"geometry_refinement_manifest.json"
+    if geometry_refinement_path.is_file():
+        refinement=read_json(geometry_refinement_path)
+        geometry_line=("- Geometry was reprocessed from cached V2.1 blind Qwen/SAM/point-cloud outputs using the category-based geometry rule; "
+                       f"source V2.1 freeze SHA-256 `{refinement.get('source_v21_freeze_sha256')}`. "
+                       "No Qwen, SAM3, UniDepth or VGGT forward pass was rerun.")
+    else:
+        geometry_line="- V2.1 centers, axes, relative extents, observed RGB points and line geometry are preserved. The viewer uses the metric estimates only for label text."
     lines = [
         "# OfficeBlind V2.5 metric-scale run",
         "",
@@ -146,7 +154,7 @@ def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dic
         f"- Objects: {route_run['n_objects']}; converted edges: {route_run['estimated_edge_count']} ({route_run['edge_counts']})",
         f"- Freeze SHA-256: `{_sha256(run_root / 'FINAL_PREDICTIONS_FROZEN.json')}`",
         f"- Viewer: `{viewer_manifest['viewer']}` ({viewer_manifest['viewer_bytes']} bytes)",
-        "- V2.1 centers, axes, relative extents, observed RGB points and line geometry are preserved. The viewer uses the metric estimates only for label text.",
+        geometry_line,
         "- Room anchors are explicit local calibration inputs recorded in the route config; no office-specific dimensions are embedded in this source release.",
         "- No office furniture measurements or sealed evaluator values were used during inference.",
         "- Run the independent evaluator only after this freeze; do not use its results to tune the route.",

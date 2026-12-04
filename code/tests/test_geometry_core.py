@@ -11,7 +11,7 @@ sys.path.insert(0, str(CODE))
 from geometry_core import (camera_to_world, estimate_floor_frame, estimate_global_scale,
                            intrinsics_network_to_original, pad_transform, project,
                            reprojection_audit, robust_obb, transform_points_world_to_room,
-                           wall_plane_lwh_mapping, world_to_camera)
+                           wall_plane_lwh_mapping, geometry_model_for_category, world_to_camera)
 from merge_vggt_chunks import fit_similarity_ransac
 from build_scene_geometry import _fundamental_from_poses
 
@@ -103,6 +103,14 @@ class GeometryCoreTests(unittest.TestCase):
         self.assertEqual(v_vertical["relative_extents"],{"L":.5,"W":None,"H":2.0})
         self.assertEqual(v_vertical["vertical_basis"],"basis_v")
         self.assertEqual(v_vertical["edge_pairs"],{"L":[(0,1),(2,3)],"H":[(0,2),(1,3)]})
+
+    def test_furniture_category_is_not_flattened_by_generic_fixed_structure_hint(self):
+        self.assertEqual(geometry_model_for_category("cabinet",qwen_fixed_structure_hint=True),
+                         "observed_surface_obb")
+        self.assertEqual(geometry_model_for_category("bookcase",qwen_fixed_structure_hint=True),
+                         "observed_surface_obb")
+        self.assertEqual(geometry_model_for_category("whiteboard"),"wall_plane")
+        self.assertEqual(geometry_model_for_category("window"),"wall_plane")
 
     def test_chunk_similarity_alignment_rejects_outliers(self):
         rng = np.random.default_rng(12)

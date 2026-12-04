@@ -312,7 +312,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     frozen_path = v21 / "FINAL_PREDICTIONS_FROZEN.json"
     frozen_sum = (v21 / "FINAL_PREDICTIONS_FROZEN.sha256").read_text(encoding="ascii").split()[0]
     if sha256_file(frozen_path) != frozen_sum:
-        raise RuntimeError("V2.1 freeze checksum does not verify")
+        raise RuntimeError("input prediction freeze checksum does not verify")
+    freeze_doc=read_json(frozen_path)
+    derived_geometry=freeze_doc.get("freeze_schema")=="GeoFactor OfficeBlind V2.5 corrected geometry input v1"
+    source_v21_freeze_sha256=freeze_doc.get("source_v21_freeze_sha256")
+    refinement_manifest_path=v21/"geometry_refinement_manifest.json"
+    if derived_geometry:
+        if not source_v21_freeze_sha256 or not refinement_manifest_path.is_file():
+            raise RuntimeError("corrected geometry freeze is missing its source freeze or refinement manifest")
+        if sha256_file(refinement_manifest_path)!=freeze_doc.get("geometry_refinement_manifest_sha256"):
+            raise RuntimeError("geometry refinement manifest checksum does not verify")
     import yaml
     anchor = yaml.safe_load(anchor_path.read_text(encoding="utf-8")) or {}
     wall_cfg = yaml.safe_load(wall_path.read_text(encoding="utf-8")) or {}
@@ -414,13 +423,18 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     route["units"] = "metres per VGGT unit"
     route["metric_labels_enabled"] = False
     route["used_ground_truth"] = False
+    route["geometry_input_mode"]="category_corrected_reprocess_from_frozen_model_outputs" if derived_geometry else "original_v21_frozen_geometry"
+    if source_v21_freeze_sha256:
+        route["source_v21_freeze_sha256"]=source_v21_freeze_sha256
     scaled = scale_all_edges(prediction.get("objects", []), route)
     scale = route.get("estimated_m_per_unit")
 
     write_json(run_root / "scale_route.json", route)
     write_json(run_root / "predictions_metric.json", {
         "room_id": prediction.get("room_id"), "room_type": prediction.get("room_type"),
-        "protocol_id": f"standalone_v21_edge_meter_{args.route}",
+        "protocol_id": (f"standalone_v25_corrected_geometry_edge_meter_{args.route}" if derived_geometry
+                        else f"standalone_v21_edge_meter_{args.route}"),
+        "geometry_input_mode":route["geometry_input_mode"],
         "units": "metres estimated (approximate; low-confidence room anchor)",
         "scale_status": route.get("status"), "scale": scale, "scale_ci95": route.get("ci95"),
         "scale_confidence": route.get("confidence"), "metric_labels_enabled": False,
@@ -451,14 +465,28 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     v22_root = args.v22_source.resolve()
     v21_files = ["FINAL_PREDICTIONS_FROZEN.json", "FINAL_PREDICTIONS_FROZEN.sha256",
                  "room_cloud_aux.npz", "camera_poses.json", "predictions.json", "instance_associations.json"]
-    files = [{"path": str(v21 / name), "role": f"V2.1 frozen input: {name}",
+    if derived_geometry:
+        role_by_name={"FINAL_PREDICTIONS_FROZEN.json":"corrected geometry input freeze manifest",
+                      "FINAL_PREDICTIONS_FROZEN.sha256":"corrected geometry freeze checksum",
+                      "predictions.json":"reprocessed predictions from cached V2.1 observations",
+                      "instance_associations.json":"reprocessed associations from cached V2.1 observations",
+                      "room_cloud_aux.npz":"original V2.1 frozen geometry/cloud input",
+                      "camera_poses.json":"original V2.1 frozen camera input"}
+    else:
+        role_by_name={name:f"V2.1 frozen input: {name}" for name in v21_files}
+    files = [{"path": str(v21 / name), "role": role_by_name[name],
               "bytes": (v21 / name).stat().st_size, "sha256": sha256_file(v21 / name)} for name in v21_files]
+    if derived_geometry:
+        files.append({"path":str(refinement_manifest_path),"role":"corrected geometry refinement provenance",
+                      "bytes":refinement_manifest_path.stat().st_size,"sha256":sha256_file(refinement_manifest_path)})
     files.extend([{"path": str(path), "role": role, "bytes": path.stat().st_size, "sha256": sha256_file(path)}
                   for path, role in ((anchor_path, "V2.5 versioned room-length/room-width config"),
                                      (wall_path, "copied V2.2 wall-pair method settings"),
                                      (length_path, "user-corrected V2.2 room-length settings"))])
     input_manifest = {"schema_version": "1.0", "route": args.route,
                       "files": files,
+                      "geometry_input_mode":"category_corrected_reprocess_from_frozen_model_outputs" if derived_geometry else "original_v21_frozen_geometry",
+                      "source_v21_freeze_sha256":source_v21_freeze_sha256,
                       "data_isolation": {"furniture_measurements_read": False,
                                          "furniture_measurement_photos_read": False,
                                          "sealed_ground_truth_read_in_inference": False,

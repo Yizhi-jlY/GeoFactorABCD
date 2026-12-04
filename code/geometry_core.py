@@ -11,6 +11,19 @@ from typing import Any
 
 import numpy as np
 
+WALL_PLANE_CATEGORIES=frozenset({"window","door","whiteboard","mirror"})
+
+
+def geometry_model_for_category(category: str, qwen_fixed_structure_hint: bool = False) -> str:
+    """Choose geometry type from object class, never from the generic Qwen hint.
+
+    A generic Qwen ``fixed_structure`` hint is not sufficient: movable cabinets and
+    bookcases often stand against a wall but still need a volumetric OBB.
+    """
+    del qwen_fixed_structure_hint  # retained in signature to make the ignored hint explicit
+    return ("wall_plane" if str(category or "").strip().lower() in WALL_PLANE_CATEGORIES
+            else "observed_surface_obb")
+
 
 @dataclass(frozen=True)
 class PadTransform:

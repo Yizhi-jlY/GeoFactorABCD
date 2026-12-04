@@ -11,14 +11,11 @@ import numpy as np
 
 from geometry_core import (camera_to_world, pad_transform, robust_obb,
                            transform_points_world_to_room, transform_mask_to_network,
-                           wall_plane_lwh_mapping)
+                           wall_plane_lwh_mapping, geometry_model_for_category)
 
 
 COMPATIBLE = {frozenset(("desk", "table")), frozenset(("cabinet", "bookcase")),
               frozenset(("bookcase", "shelf")), frozenset(("stool", "chair"))}
-FIXED = {"window", "door", "whiteboard", "mirror"}
-
-
 def _histogram(rgb: np.ndarray, mask: np.ndarray) -> np.ndarray:
     import cv2
     img = np.asarray(rgb, dtype=np.uint8)
@@ -289,7 +286,11 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
             x0, y0, x1, y1 = [float(v) for v in bbox]
             clipped = bool(x0 <= 1 or y0 <= 1 or x1 >= original_rgb.shape[1]-2 or y1 >= original_rgb.shape[0]-2)
             category = str(obj.get("category", "other"))
-            is_fixed = bool(obj.get("fixed_structure", False) or category in FIXED)
+            qwen_fixed_hint = bool(obj.get("fixed_structure", False))
+            # Geometry type follows intrinsic category. A Qwen fixed_structure hint
+            # may describe placement against a wall and must not flatten furniture.
+            geometry_model = geometry_model_for_category(category,qwen_fixed_hint)
+            is_fixed = geometry_model == "wall_plane"
             az = float(np.arctan2(cam_room[1] - obb["center"][1], cam_room[0] - obb["center"][0]))
             qvis = str(obj.get("visible", "unknown"))
             sam_meta = {}
@@ -302,7 +303,8 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
                    "local_observation_index": local_idx, "category": category,
                    "name": str(obj.get("name", category)),
                    "visual_description": str(obj.get("visual_description", "")),
-                   "fixed_structure": is_fixed, "visible": qvis, "truncated": clipped,
+                   "fixed_structure": is_fixed, "qwen_fixed_structure_hint": qwen_fixed_hint,
+                   "visible": qvis, "truncated": clipped,
                    "mask_score": sam_meta.get("score"), "mask_box_iou": sam_meta.get("mask_box_iou"),
                    "mask_area_ratio": sam_meta.get("area_ratio"),
                    "bbox_px": bbox, "mask_original": mask_original,
@@ -395,6 +397,7 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
         az_span = float(2*np.pi - np.max(np.diff(np.r_[az_sorted, az_sorted[0] + 2*np.pi]))) if len(az_sorted) > 1 else 0.0
         trunc_frac = float(np.mean([observations[x]["truncated"] for x in members]))
         full_frac = float(np.mean([observations[x]["visible"] == "full" for x in members]))
+        qwen_fixed_hint_frac=float(np.mean([observations[x].get("qwen_fixed_structure_hint",False) for x in members]))
         size_conf = {"L": float(min(1, len(views)/3) * min(1, np.degrees(az_span)/120) * (1-trunc_frac)),
                      "W": float(min(1, len(views)/3) * min(1, np.degrees(az_span)/150) * (1-trunc_frac)),
                      "H": float(min(1, len(views)/2) * (0.5 + 0.5*full_frac) *
@@ -473,7 +476,7 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
                   "name": max((observations[x]["name"] for x in members), key=len),
                   "category": cat, "observation_ids": members, "observed_views": len(views),
                   "views": views, "fixed_structure": is_fixed,
-                  "geometry_model": "wall_plane" if is_fixed else "observed_surface_obb",
+                  "geometry_model": geometry_model,
                   "observed_surface_points": int(len(all_pts)), "center": object_center,
                   "center_source": center_source,
                   "yaw_rad": object_yaw, "local_axes": object_axes,
@@ -483,6 +486,7 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
                   "viewing_azimuth_span_deg": float(np.degrees(az_span)),
                   "truncated_observation_fraction": trunc_frac,
                   "qwen_full_visibility_fraction": full_frac,
+                  "qwen_fixed_structure_hint_fraction": qwen_fixed_hint_frac,
                   "scale_source": scale.get("scale_source") if scale_reliable else "VGGT arbitrary scale; no reliable metric scale",
                   "scale_confidence": scale.get("confidence", "none"),
                   "surface_completeness": "partial; only mask-supported observed points are represented",
@@ -537,6 +541,7 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
                                  "view_id": obs["view_id"], "local_observation_index": obs["local_observation_index"],
                                  "category": obs["category"], "name": obs["name"],
                                  "bbox_px": obs["bbox_px"], "visible": obs["visible"],
+                                 "qwen_fixed_structure_hint": obs.get("qwen_fixed_structure_hint",False),
                                  "truncated": obs["truncated"], "mask_score": obs["mask_score"],
                                  "mask_box_iou": obs["mask_box_iou"],
                                  "observed_point_count": int(len(obs["points"])),

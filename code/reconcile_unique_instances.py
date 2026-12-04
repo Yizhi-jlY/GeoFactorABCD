@@ -16,13 +16,14 @@ import numpy as np
 
 from associate_instances import _plane_model
 from geometry_core import (pad_transform, robust_obb, transform_mask_to_network,
-                           transform_points_world_to_room, wall_plane_lwh_mapping)
+                           transform_points_world_to_room, wall_plane_lwh_mapping,
+                           geometry_model_for_category, WALL_PLANE_CATEGORIES)
 
 ROOT = Path(__file__).resolve().parents[1]
 
 COMPATIBLE = {frozenset(("desk", "table")), frozenset(("cabinet", "bookcase")),
               frozenset(("bookcase", "shelf")), frozenset(("stool", "chair"))}
-FIXED = {"window", "door", "whiteboard", "mirror"}
+FIXED = WALL_PLANE_CATEGORIES
 
 
 def _read_rows(path: Path) -> list[dict]:
@@ -431,8 +432,9 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
         else:
             points=np.empty((0,3),np.float32)
         base_obj=base_objects[group["baseline_object_ids"][0]]
-        plane_votes=sum(bool(base_objects[x].get("wall_plane")) or base_objects[x].get("geometry_model")=="wall_plane" for x in group["baseline_object_ids"])
-        wall = plane_votes >= max(1, (len(group["baseline_object_ids"])+1)//2)
+        # Do not inherit a wall-plane type from a legacy Qwen fixed_structure hint.
+        # Cabinets/bookcases remain volumetric furniture even when placed at a wall.
+        wall = geometry_model_for_category(category) == "wall_plane"
         point_count=len(points)
         if wall and point_count>=30:
             plane=_plane_model(points,seed=seed+n,iterations=250)
@@ -475,6 +477,10 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
             dims={k:{"value":None,"unit":"VGGT units","confidence":0.0,"uncertainty":None,"identifiability":"insufficient_observed_points"} for k in ("L","W","H")}
             conf_axis={k:0.0 for k in ("L","W","H")}
         component_ids=set(group["baseline_object_ids"])
+        legacy_fixed_hint_frac=float(np.mean([bool(base_objects[x].get("fixed_structure",False))
+                                              for x in group["baseline_object_ids"]])) if group["baseline_object_ids"] else 0.0
+        trunc_frac=float(np.mean([bool(obs_rows[x].get("truncated",False)) for x in obs_ids])) if obs_ids else 0.0
+        full_frac=float(np.mean([obs_rows[x].get("visible")=="full" for x in obs_ids])) if obs_ids else 0.0
         evidence_scores=[m["fusion_score"] for m in merge_records
                          if m["object_a"] in component_ids and m["object_b"] in component_ids]
         id_conf=float(np.mean(evidence_scores)) if evidence_scores else (0.35 if len(group["observed_views"])<=1 else 0.5)
@@ -487,6 +493,10 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
             "center":center,"center_x":center[0] if center else None,"center_y":center[1] if center else None,"center_z":center[2] if center else None,
             "center_source":"visible mask-supported fused surface points; not a hidden-volume center" if center else "not_observable",
             "yaw_rad":yaw,"yaw":yaw,"local_axes":axes,"dimensions":dims,"observed_extent":extent,
+            "legacy_fixed_structure_hint_fraction":legacy_fixed_hint_frac,
+            "truncated_observation_fraction":trunc_frac,
+            "qwen_full_visibility_fraction":full_frac,
+            "geometry_model_selection_reason":"intrinsic planar fixture category" if wall else "volumetric furniture category; Qwen fixed-structure hint ignored",
             "axis_confidence":conf_axis if not wall and point_count>=30 else {k:(dims.get(k,{}).get("confidence",0)) for k in ("L","W","H")},
             "uncertainty_method":"view-bootstrap observed surface points; hidden surfaces are not inferred",
             "uncertainty_ci95":ci if not wall and point_count>=30 else None,
