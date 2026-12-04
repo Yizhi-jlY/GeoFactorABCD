@@ -11,7 +11,8 @@ sys.path.insert(0, str(CODE))
 from geometry_core import (camera_to_world, estimate_floor_frame, estimate_global_scale,
                            intrinsics_network_to_original, pad_transform, project,
                            reprojection_audit, robust_obb, transform_points_world_to_room,
-                           wall_plane_lwh_mapping, geometry_model_for_category, world_to_camera)
+                           wall_plane_lwh_mapping, geometry_model_for_category,
+                           fuse_per_view_extents, world_to_camera)
 from merge_vggt_chunks import fit_similarity_ransac
 from build_scene_geometry import _fundamental_from_poses
 
@@ -111,6 +112,27 @@ class GeometryCoreTests(unittest.TestCase):
                          "observed_surface_obb")
         self.assertEqual(geometry_model_for_category("whiteboard"),"wall_plane")
         self.assertEqual(geometry_model_for_category("window"),"wall_plane")
+
+    def test_per_view_extent_fusion_uses_median_and_falls_back_when_views_are_sparse(self):
+        def line_points(span):
+            x=np.linspace(-span/2,span/2,101)
+            return np.stack([x,np.zeros_like(x),np.zeros_like(x)],axis=1)
+        axes={"L":[1,0,0],"W":[0,1,0],"H":[0,0,1]}
+        fused=fuse_per_view_extents([line_points(2.0),line_points(2.1),line_points(8.0)],
+                                    axes,{"L":8.0,"W":.4,"H":.5},min_views=3,seed=9)
+        self.assertAlmostEqual(fused["extents"]["L"],2.016,delta=1e-9)
+        self.assertEqual(fused["view_count"]["L"],3)
+        self.assertEqual(fused["method_by_axis"]["L"],"median_of_complete_view_2_98_spans_pooled_outlier")
+        self.assertIsNotNone(fused["ci95"]["L"])
+        consistent=fuse_per_view_extents([line_points(2.0),line_points(2.1),line_points(2.0)],
+                                         axes,{"L":2.0,"W":.4,"H":.5},min_views=3,seed=9)
+        self.assertEqual(consistent["extents"]["L"],2.0)
+        self.assertEqual(consistent["method_by_axis"]["L"],"pooled_extent_consistent_with_complete_view_spread")
+        self.assertIsNone(consistent["ci95"]["L"])
+        sparse=fuse_per_view_extents([line_points(2.0),line_points(2.1)],
+                                     axes,{"L":8.0,"W":.4,"H":.5},min_views=3,seed=9)
+        self.assertEqual(sparse["extents"]["L"],8.0)
+        self.assertEqual(sparse["method_by_axis"]["L"],"pooled_visible_surface_fallback_insufficient_complete_views")
 
     def test_chunk_similarity_alignment_rejects_outliers(self):
         rng = np.random.default_rng(12)

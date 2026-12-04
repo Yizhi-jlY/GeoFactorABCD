@@ -17,7 +17,8 @@ import numpy as np
 from associate_instances import _plane_model
 from geometry_core import (pad_transform, robust_obb, transform_mask_to_network,
                            transform_points_world_to_room, wall_plane_lwh_mapping,
-                           geometry_model_for_category, WALL_PLANE_CATEGORIES)
+                           geometry_model_for_category, fuse_per_view_extents,
+                           WALL_PLANE_CATEGORIES)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -437,6 +438,7 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
         wall = geometry_model_for_category(category) == "wall_plane"
         point_count=len(points)
         if wall and point_count>=30:
+            extent_fusion=None
             plane=_plane_model(points,seed=seed+n,iterations=250)
             if plane.get("status")=="fitted_observed_plane":
                 plane_axes=wall_plane_lwh_mapping(plane)
@@ -458,6 +460,18 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
             obb=robust_obb(points)
             ci=_bootstrap_ci(per_obs_points and {v:np.concatenate([per_obs_points[x] for x in obs_ids if obs_rows[x]["view_id"]==v and x in per_obs_points]) for v in {obs_rows[x]["view_id"] for x in obs_ids} if any(x in per_obs_points and obs_rows[x]["view_id"]==v for x in obs_ids)} or {},seed+n,iterations=30)
             extent={k:obb.get(k) for k in ("L","W","H")}
+            complete_by_view=defaultdict(list)
+            for obs_id in obs_ids:
+                obs=obs_rows[obs_id]
+                if obs.get("visible")=="full" and not obs.get("truncated") and obs_id in per_obs_points:
+                    complete_by_view[obs["view_id"]].append(per_obs_points[obs_id])
+            complete_view_points=[np.concatenate(chunks) for _,chunks in sorted(complete_by_view.items()) if chunks]
+            extent_fusion=fuse_per_view_extents(complete_view_points,obb.get("local_axes_room",{}),extent,
+                                                min_views=3,seed=seed+n)
+            extent=extent_fusion["extents"]
+            for axis in "LWH":
+                if extent_fusion["ci95"].get(axis) is not None:
+                    ci[axis]=extent_fusion["ci95"][axis]
             dims={}
             conf_axis={}
             for k in ("L","W","H"):
@@ -473,6 +487,7 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
             center=obb.get("center");yaw=obb.get("yaw_rad");axes=obb.get("local_axes_room",{});wall_plane=None;geometry_model="observed_surface_obb"
         else:
             center=None;yaw=None;axes={};wall_plane=None;geometry_model="geometry_unavailable"
+            extent_fusion=None
             extent={"L":None,"W":None,"H":None}
             dims={k:{"value":None,"unit":"VGGT units","confidence":0.0,"uncertainty":None,"identifiability":"insufficient_observed_points"} for k in ("L","W","H")}
             conf_axis={k:0.0 for k in ("L","W","H")}
@@ -497,8 +512,13 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
             "truncated_observation_fraction":trunc_frac,
             "qwen_full_visibility_fraction":full_frac,
             "geometry_model_selection_reason":"intrinsic planar fixture category" if wall else "volumetric furniture category; Qwen fixed-structure hint ignored",
+            "extent_fusion_method":(extent_fusion.get("method_by_axis") if extent_fusion else None),
+            "extent_fusion_view_count":(extent_fusion.get("view_count") if extent_fusion else None),
+            "extent_fusion_ci95_method":(extent_fusion.get("ci95_method") if extent_fusion else "wall-plane fit; hidden extents not inferred"),
+            "extent_fusion_view_spread95":(extent_fusion.get("view_extent_spread95") if extent_fusion else None),
             "axis_confidence":conf_axis if not wall and point_count>=30 else {k:(dims.get(k,{}).get("confidence",0)) for k in ("L","W","H")},
-            "uncertainty_method":"view-bootstrap observed surface points; hidden surfaces are not inferred",
+            "uncertainty_method":("RANSAC fit to observed planar points; hidden extent not inferred" if wall else
+                                  "bootstrap median of complete-view extents when at least three complete views exist; pooled visible-surface fallback otherwise"),
             "uncertainty_ci95":ci if not wall and point_count>=30 else None,
             "identity_confidence":id_conf,"identity_confidence_level":"high" if id_conf>=.75 else "medium" if id_conf>=.55 else "low",
             "scale_source":scale.get("scale_source"),"scale_confidence":scale.get("confidence"),

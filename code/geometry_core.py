@@ -25,6 +25,69 @@ def geometry_model_for_category(category: str, qwen_fixed_structure_hint: bool =
             else "observed_surface_obb")
 
 
+def fuse_per_view_extents(view_points: list[np.ndarray], axes: dict[str, Any],
+                          pooled_extents: dict[str, float | None], min_views: int = 3,
+                          seed: int = 42, n_boot: int = 1000) -> dict:
+    """Robustly fuse OBB spans across complete views in a shared room-frame basis.
+
+    Each view contributes one 2--98 percentile span. With enough views, retain
+    the pooled estimate when it agrees with the complete-view spread; otherwise
+    use the per-axis median to resist cross-view drift. Sparse cases retain the
+    original pooled estimate.
+    """
+    if min_views < 1:
+        raise ValueError("min_views must be positive")
+    out={"extents":{},"ci95":{},"view_extent_spread95":{},"view_count":{},
+         "method_by_axis":{},"per_view_extents":{}}
+    for axis in "LWH":
+        raw=axes.get(axis)
+        if raw is None:
+            vector=np.asarray([0.0,0.0,1.0] if axis=="H" else [0.0,0.0,0.0],dtype=float)
+        else:
+            vector=np.asarray(raw,dtype=float).reshape(-1)
+            if vector.size==2:
+                vector=np.r_[vector,0.0]
+        norm=float(np.linalg.norm(vector))
+        spans=[]
+        if norm>1e-12 and np.isfinite(vector).all():
+            vector=vector/norm
+            for points in view_points:
+                p=np.asarray(points,dtype=float)
+                if p.ndim!=2 or p.shape[1]!=3:
+                    continue
+                p=p[np.isfinite(p).all(axis=1)]
+                if len(p)<30:
+                    continue
+                projection=p@vector
+                lo,hi=np.percentile(projection,[2,98])
+                if np.isfinite(lo) and np.isfinite(hi) and hi>lo:
+                    spans.append(float(hi-lo))
+        out["per_view_extents"][axis]=spans
+        out["view_count"][axis]=len(spans)
+        if len(spans)>=min_views:
+            spread=[float(x) for x in np.percentile(spans,[2.5,97.5])]
+            out["view_extent_spread95"][axis]=spread
+            pooled=pooled_extents.get(axis)
+            if pooled is not None and spread[0]<=float(pooled)<=spread[1]:
+                out["extents"][axis]=float(pooled)
+                out["ci95"][axis]=None
+                out["method_by_axis"][axis]="pooled_extent_consistent_with_complete_view_spread"
+            else:
+                out["extents"][axis]=float(np.median(spans))
+                rng=np.random.default_rng(seed+len(axis))
+                samples=rng.choice(np.asarray(spans,dtype=float),size=(n_boot,len(spans)),replace=True)
+                medians=np.median(samples,axis=1)
+                out["ci95"][axis]=[float(x) for x in np.percentile(medians,[2.5,97.5])]
+                out["method_by_axis"][axis]="median_of_complete_view_2_98_spans_pooled_outlier"
+        else:
+            out["extents"][axis]=pooled_extents.get(axis)
+            out["ci95"][axis]=None
+            out["view_extent_spread95"][axis]=None
+            out["method_by_axis"][axis]="pooled_visible_surface_fallback_insufficient_complete_views"
+    out["ci95_method"]="bootstrap CI of median per-view 2-98% span; view spread is reported separately and does not infer hidden surfaces"
+    return out
+
+
 @dataclass(frozen=True)
 class PadTransform:
     original_width: int
