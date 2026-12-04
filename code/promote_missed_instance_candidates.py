@@ -122,7 +122,9 @@ def _metric_object(obj:dict,new_id:str,scale:float|None,scale_status:str,scale_c
         "supporting_images":list(obj.get("supporting_images",[])),"center":obj.get("center"),
         "center_x":obj.get("center_x"),"center_y":obj.get("center_y"),"center_z":obj.get("center_z"),
         "yaw_rad":obj.get("yaw_rad",obj.get("yaw")),"yaw":obj.get("yaw_rad",obj.get("yaw")),
-        "local_axes":obj.get("local_axes"),"dimensions":dims,"observed_extent":obs,
+        "local_axes":obj.get("local_axes"),"geometry_model":obj.get("geometry_model","observed_surface_obb"),
+        "fixed_structure":bool(obj.get("fixed_structure",False)),"wall_plane":obj.get("wall_plane"),
+        "dimensions":dims,"observed_extent":obs,
         "estimated_dimensions_m":estimates,"scale_source":"existing room anchor route; not refit from furniture",
         "scale_confidence":scale_confidence,"scale_status":scale_status,
         "identifiability":"relative_edges_scaled_with_room_anchor; approximate estimate",
@@ -252,7 +254,8 @@ def main()->int:
     source_code_paths={"promote_missed_instance_candidates.py":Path(__file__).resolve(),
         "scene_relation_qwen_worker.py":Path(__file__).resolve().with_name("model_workers")/"scene_relation_qwen_worker.py",
         "sam3_worker.py":Path(__file__).resolve().with_name("model_workers")/"sam3_worker.py",
-        "associate_instances.py":Path(__file__).resolve().with_name("associate_instances.py")}
+        "associate_instances.py":Path(__file__).resolve().with_name("associate_instances.py"),
+        "build_file_viewer.py":Path(__file__).resolve().with_name("build_file_viewer.py")}
     manifest={"freeze_schema":"GeoFactor OfficeBlind V2.5 object recall candidate v1",
         "base_prediction_freeze_sha256":base_freeze_sha,"candidate_object_count":len(new_objects),
         "qwen_2d_proposal_count":len(proposals),"ground_truth_used":False,

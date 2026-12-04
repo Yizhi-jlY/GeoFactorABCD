@@ -150,10 +150,11 @@ def _relations_for_solve(request: dict, scene_relations: dict, qwen_response: di
             if count<int(config["min_qwen_relation_views"]):continue
             if source_count<int(config["min_qwen_relation_source_groups"]):continue
             qwen_relations.append({**rel,"status":"qwen_multiview_candidate"})
-        for view in qwen_response.get("per_view",[]):
-            group=_source_group(view)
-            if view.get("status")=="done" and view.get("relations"):
-                groups.append(group)
+        per_view={x.get("view_id"):x for x in qwen_response.get("per_view",[])}
+        for rel in qwen_relations:
+            for view_id in rel.get("supporting_views",[]):
+                view=per_view.get(view_id)
+                if view and view.get("status")=="done":groups.append(_source_group(view))
     # Geometry-generated candidates alone do not create solver constraints.
     return user_relations+qwen_relations,qwen_relations,sorted(set(groups))
 
@@ -247,13 +248,17 @@ def optimize(base_prediction: dict, request: dict, scene_relations: dict,
     fit_relations=[];guard_relations=[]
     if qwen_response and qwen_response.get("per_view"):
         per_view={x.get("view_id"):x for x in qwen_response["per_view"]}
+        camera_relative={"occluded_by","in_front_of","behind"}
         for rel in qwen_accepted:
-            for view_id in rel.get("supporting_views",[]):
-                view=per_view.get(view_id)
-                if not view:continue
-                row={**rel,"view_id":view_id,"source_group":_source_group(view)}
-                if guard_group and row["source_group"]==guard_group:guard_relations.append(row)
-                else:fit_relations.append(row)
+            evidence_views=[(v,per_view.get(v)) for v in rel.get("supporting_views",[])]
+            fit_views=[(v,row) for v,row in evidence_views if row and _source_group(row)!=guard_group]
+            guard_views=[(v,row) for v,row in evidence_views if row and guard_group and _source_group(row)==guard_group]
+            if rel.get("relation") in camera_relative:
+                fit_relations.extend({**rel,"view_id":v,"source_group":_source_group(row)} for v,row in fit_views)
+                guard_relations.extend({**rel,"view_id":v,"source_group":_source_group(row)} for v,row in guard_views)
+            else:
+                if fit_views:fit_relations.append({**rel,"source_group":"fit_views"})
+                if guard_views:guard_relations.append({**rel,"source_group":guard_group})
     if not fit_relations:
         fit_relations=list(relations)
     if not guard_relations:
