@@ -35,4 +35,4 @@ Edit `config/metric_scale_v25/metric_anchor_config.yaml` locally or pass anchors
 
 ## Research runner scope
 
-The separate M0/A/B/M4 furniture-prior and fusion runner is excluded from this V2.5 code line. Its ARKitScenes furniture-size prior is not imported or run here.
+The original source tree retains the standalone M0/A/B/M4 research runner for reproducibility. It is not imported or called by the V2.5 inference entry point. The shared dataset split file, furniture priors, and run outputs are not included in this source-only release.

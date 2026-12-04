@@ -146,7 +146,7 @@ def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dic
         f"- Freeze SHA-256: `{_sha256(run_root / 'FINAL_PREDICTIONS_FROZEN.json')}`",
         f"- Viewer: `{viewer_manifest['viewer']}` ({viewer_manifest['viewer_bytes']} bytes)",
         "- V2.1 centers, axes, relative extents, observed RGB points and line geometry are preserved. The viewer uses the metric estimates only for label text.",
-        "- Room anchors are explicit user-supplied calibration inputs recorded in the route config; this release has no default office dimensions.",
+        "- Room anchors are explicit local calibration inputs recorded in the route config; no office-specific dimensions are embedded in this source release.",
         "- No office furniture measurements or sealed evaluator values were used during inference.",
         "- Run the independent evaluator only after this freeze; do not use its results to tune the route.",
         "",
@@ -200,7 +200,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run the additive V2.5 metric workflow on frozen V2.1 geometry.")
-    parser.add_argument("--run-id", default="metric_both_anchors")
+    parser.add_argument("--run-id", default="office_v25_both_3035")
     parser.add_argument("--route", choices=("auto", "both", "room_length", "room_width"), default="auto")
     parser.add_argument("--room-length-m", type=float, default=None)
     parser.add_argument("--room-width-m", type=float, default=None)

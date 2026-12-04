@@ -34,4 +34,4 @@ RGB images / sampled video frames
 - Qwen is used for semantic observations, not iterative 3D parameter correction.
 - Point-cloud operations fuse observed points; no tensor completion or generated hidden surfaces are implemented.
 - Several algorithmic thresholds still exist in the preserved inference path. This repository snapshot removes inactive duplicate modules but does not label the current algorithm as gate-free.
-- The independent M0/A/B/M4 furniture-prior/fusion runner is intentionally omitted from the active package.
+- The standalone M0/A/B/M4 furniture-prior and fusion runner remains a separate research script and is not called by the V2.5 inference entry point.
