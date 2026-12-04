@@ -10,7 +10,8 @@ from pathlib import Path
 import numpy as np
 
 from geometry_core import (camera_to_world, pad_transform, robust_obb,
-                           transform_points_world_to_room, transform_mask_to_network)
+                           transform_points_world_to_room, transform_mask_to_network,
+                           wall_plane_lwh_mapping)
 
 
 COMPATIBLE = {frozenset(("desk", "table")), frozenset(("cabinet", "bookcase")),
@@ -431,18 +432,14 @@ def associate(geometry_path: Path, room_frame_path: Path, scale_path: Path,
             center_source="observed_wall_plane_center; no volume center inferred"
             if geom_model and geom_model.get("status")=="fitted_observed_plane":
                 object_center=geom_model.get("center")
-                u=np.asarray(geom_model["basis_u"],dtype=float)
-                v=np.asarray(geom_model["basis_v"],dtype=float)
-                normal=np.asarray(geom_model["normal"],dtype=float)
-                spans=list(geom_model["plane_extents"])
+                plane_axes=wall_plane_lwh_mapping(geom_model)
+                axis_l=np.asarray(plane_axes["axes"]["L"],dtype=float)
+                axis_h=np.asarray(plane_axes["axes"]["H"],dtype=float)
+                span_l=plane_axes["relative_extents"]["L"]
+                span_h=plane_axes["relative_extents"]["H"]
                 if floor.get("status")=="candidate_floor_aligned":
-                    u_vertical=abs(u[2])>=abs(v[2])
-                    if u_vertical:
-                        axis_h,span_h=u,spans[0];axis_l,span_l=v,spans[1]
-                    else:
-                        axis_h,span_h=v,spans[1];axis_l,span_l=u,spans[0]
                     object_yaw=float(np.arctan2(axis_l[1],axis_l[0]))
-                    object_axes={"L":axis_l.tolist(),"W":normal.tolist(),"H":axis_h.tolist()}
+                    object_axes=plane_axes["axes"]
                     plane_conf=float(geom_model.get("inlier_fraction",0.0)*(1-trunc_frac))
                     object_axis_conf={"L":plane_conf,"W":0.0,"H":plane_conf}
                     object_extents={"L":span_l,"W":None,"H":span_h}

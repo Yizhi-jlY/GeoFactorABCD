@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 
 import numpy as np
+from geometry_core import wall_plane_lwh_mapping
 
 AXIS_COLORS={"L":[1.0,0.08,0.08,1.0],"W":[0.08,0.9,0.18,1.0],"H":[0.08,0.3,1.0,1.0]}
 EDGE_INDICES={"L":[0,1,2,3,4,5,6,7],
@@ -137,11 +138,12 @@ def export(pointcloud_npz:Path,predictions_path:Path,out_path:Path)->dict:
         corner_accessor=b.accessor(corners.astype(np.float32),5126,"VEC3",target=34962,add_minmax=True)
         primitives=[]
         axes=("L","H") if obj.get("geometry_model")=="wall_plane" else ("L","W","H")
+        plane_mapping=wall_plane_lwh_mapping(obj.get("wall_plane") or {}) if obj.get("geometry_model")=="wall_plane" else None
         for axis in axes:
             pair_indices=EDGE_INDICES[axis]
             # Wall plane has four vertices with two edge directions only.
             if len(corners)==4:
-                pair_indices= [0,1,2,3] if axis=="L" else [0,2,1,3]
+                pair_indices=[index for pair in plane_mapping["edge_pairs"][axis] for index in pair]
             idx=b.accessor(np.asarray(pair_indices,dtype=np.uint16),5123,"SCALAR",target=34963)
             primitives.append({"attributes":{"POSITION":corner_accessor},"indices":idx,
                                "mode":1,"material":material_ids[axis]})

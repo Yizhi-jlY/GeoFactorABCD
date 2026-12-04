@@ -113,8 +113,10 @@ function objectCorners(o) {
 }
 function linesForObject(o) {
   const c=objectCorners(o); if(!c.length)return {corners:[],positions:[],colors:[]};
-  const isPlane=o.geometry_model==='wall_plane';
-  const edgeSpec=isPlane?{L:[[0,1],[2,3]],H:[[0,2],[1,3]]}:
+  const plane=o.geometry_model==='wall_plane',wall=o.wall_plane||{};
+  const uVertical=plane&&Math.abs(Number(wall.basis_u?.[2]||0))>=Math.abs(Number(wall.basis_v?.[2]||0));
+  const edgeSpec=plane?(uVertical?{L:[[0,2],[1,3]],H:[[0,1],[2,3]]}:
+                                          {L:[[0,1],[2,3]],H:[[0,2],[1,3]]}):
     {L:[[0,1],[2,3],[4,5],[6,7]],W:[[0,2],[1,3],[4,6],[5,7]],H:[[0,4],[1,5],[2,6],[3,7]]};
   const rgb={L:[235,45,45],W:[30,200,70],H:[40,105,245]}, positions=[],colors=[];
   for(const [axis,pairs] of Object.entries(edgeSpec))for(const [i,j] of pairs) {
@@ -195,7 +197,9 @@ function drawSceneLabels(mvp) {
       ctx.fillStyle='#0b1119df';ctx.fillRect(x-3,y-14,tw+8,18);ctx.fillStyle='#ecf3f7';ctx.fillText(label,x,y);}
     if(showDims&&(selectedId===o.physical_object_id||!selectedId)){
       const corners=o.__lines.corners, plane=o.geometry_model==='wall_plane';
-      const pairs=plane?{L:[0,1],H:[0,2]}:{L:[0,1],W:[0,2],H:[0,4]};
+      const wall=o.wall_plane||{},uVertical=plane&&Math.abs(Number(wall.basis_u?.[2]||0))>=Math.abs(Number(wall.basis_v?.[2]||0));
+      const pairs=plane?(uVertical?{L:[0,2],H:[0,1]}:{L:[0,1],H:[0,2]}):
+        {L:[0,1],W:[0,2],H:[0,4]};
       for(const [axis,pair] of Object.entries(pairs)){
         const info=(o.dimensions||{})[axis]||{},metricValue=(o.estimated_dimensions_m||{})[axis];
         const hasMetric=metricValue!=null&&Number.isFinite(Number(metricValue));

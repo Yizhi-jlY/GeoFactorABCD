@@ -16,6 +16,8 @@ class ViewerContractTests(unittest.TestCase):
             with self.subTest(token=token):self.assertIn(token,html)
         self.assertIn("blind_input/",html)
         self.assertIn("physical_object_id",html)
+        self.assertIn("uVertical",html)
+        self.assertIn("basis_u?.[2]",html)
 
     def test_standalone_file_viewer_embeds_data_without_fetch_or_modules(self):
         builder=(ROOT/"code"/"build_file_viewer.py").read_text(encoding="utf-8")
@@ -26,6 +28,8 @@ class ViewerContractTests(unittest.TestCase):
         self.assertNotIn('<script type="module"',runtime)
         self.assertNotIn("fetch(",runtime)
         self.assertNotIn("XMLHttpRequest",runtime)
+        self.assertIn("uVertical",runtime)
+        self.assertIn("basis_u?.[2]",runtime)
 
 
 if __name__=="__main__":unittest.main()

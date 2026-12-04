@@ -11,7 +11,7 @@ sys.path.insert(0, str(CODE))
 from geometry_core import (camera_to_world, estimate_floor_frame, estimate_global_scale,
                            intrinsics_network_to_original, pad_transform, project,
                            reprojection_audit, robust_obb, transform_points_world_to_room,
-                           world_to_camera)
+                           wall_plane_lwh_mapping, world_to_camera)
 from merge_vggt_chunks import fit_similarity_ransac
 from build_scene_geometry import _fundamental_from_poses
 
@@ -89,6 +89,20 @@ class GeometryCoreTests(unittest.TestCase):
         self.assertAlmostEqual(result["W"], 0.98, delta=0.08)
         self.assertAlmostEqual(result["H"], 0.49, delta=0.08)
         self.assertEqual(result["local_axes_room"]["H"], [0.0, 0.0, 1.0])
+
+    def test_wall_plane_basis_maps_height_to_most_vertical_basis(self):
+        u_vertical=wall_plane_lwh_mapping({"basis_u":[0.0,0.0,-1.0],"basis_v":[1.0,0.0,0.0],
+                                           "normal":[0.0,-1.0,0.0],"plane_extents":[2.0,.5]})
+        self.assertEqual(u_vertical["relative_extents"],{"L":.5,"W":None,"H":2.0})
+        self.assertEqual(u_vertical["vertical_basis"],"basis_u")
+        self.assertEqual(u_vertical["edge_pairs"],{"L":[(0,2),(1,3)],"H":[(0,1),(2,3)]})
+        self.assertAlmostEqual(abs(u_vertical["axes"]["L"][2]),0.0)
+        self.assertAlmostEqual(abs(u_vertical["axes"]["H"][2]),1.0)
+        v_vertical=wall_plane_lwh_mapping({"basis_u":[1.0,0.0,0.0],"basis_v":[0.0,0.0,1.0],
+                                           "normal":[0.0,-1.0,0.0],"plane_extents":[.5,2.0]})
+        self.assertEqual(v_vertical["relative_extents"],{"L":.5,"W":None,"H":2.0})
+        self.assertEqual(v_vertical["vertical_basis"],"basis_v")
+        self.assertEqual(v_vertical["edge_pairs"],{"L":[(0,1),(2,3)],"H":[(0,2),(1,3)]})
 
     def test_chunk_similarity_alignment_rejects_outliers(self):
         rng = np.random.default_rng(12)

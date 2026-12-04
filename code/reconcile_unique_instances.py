@@ -16,7 +16,7 @@ import numpy as np
 
 from associate_instances import _plane_model
 from geometry_core import (pad_transform, robust_obb, transform_mask_to_network,
-                           transform_points_world_to_room)
+                           transform_points_world_to_room, wall_plane_lwh_mapping)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -437,15 +437,15 @@ def reconcile(root: Path, seed: int = 42, max_points_per_view: int = 2500) -> di
         if wall and point_count>=30:
             plane=_plane_model(points,seed=seed+n,iterations=250)
             if plane.get("status")=="fitted_observed_plane":
-                u=np.asarray(plane["basis_u"],dtype=float);v=np.asarray(plane["basis_v"],dtype=float);e=plane["plane_extents"]
-                if abs(u[2])>=abs(v[2]): l_val=float(e[1]);h_val=float(e[0])
-                else: l_val=float(e[0]);h_val=float(e[1])
+                plane_axes=wall_plane_lwh_mapping(plane)
+                l_val=plane_axes["relative_extents"]["L"]
+                h_val=plane_axes["relative_extents"]["H"]
                 dims={
                     "L":{"value":l_val*scale_factor if metric else None,"observed_extent_relative":l_val,"unit":"m" if metric else "VGGT units","confidence":float(plane["inlier_fraction"]),"uncertainty":None,"identifiability":"observed wall-plane horizontal span" if metric else "absolute_scale_not_identifiable"},
                     "W":{"value":None,"unit":"m" if metric else "VGGT units","confidence":0.0,"uncertainty":None,"identifiability":"wall-plane thickness unobservable"},
                     "H":{"value":h_val*scale_factor if metric else None,"observed_extent_relative":h_val,"unit":"m" if metric else "VGGT units","confidence":float(plane["inlier_fraction"]),"uncertainty":None,"identifiability":"observed wall-plane vertical span" if metric else "absolute_scale_not_identifiable"}}
                 wall_plane={"status":"fitted_observed_plane",**plane}
-                center=plane["center"];yaw=None;axes={"L":plane["basis_u"],"H":plane["basis_v"]}
+                center=plane["center"];yaw=None;axes=plane_axes["axes"]
                 geometry_model="wall_plane"
                 extent={"L":l_val,"H":h_val}
             else:

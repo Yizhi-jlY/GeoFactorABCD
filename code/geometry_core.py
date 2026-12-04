@@ -353,6 +353,45 @@ def transform_pose_world_to_room(c2w_world: np.ndarray, origin: np.ndarray,
     return T
 
 
+def wall_plane_lwh_mapping(plane: dict) -> dict:
+    """Map a fitted wall-plane basis to horizontal L, unobservable W, and vertical H.
+
+    Legacy V2.1 predictions stored the plane extents in ``basis_u/basis_v`` order,
+    but some objects attached those vectors to L/H without checking which basis was
+    vertical. This mapping keeps the observed lengths and endpoint directions paired.
+    """
+    try:
+        u=np.asarray(plane["basis_u"],dtype=float).reshape(3)
+        v=np.asarray(plane["basis_v"],dtype=float).reshape(3)
+        extents=np.asarray(plane["plane_extents"],dtype=float).reshape(2)
+    except (KeyError,TypeError,ValueError):
+        return {"axes":{},"relative_extents":{"L":None,"W":None,"H":None},
+                "edge_pairs":{},"vertical_basis":None,"status":"wall_plane_basis_unavailable"}
+    nu=float(np.linalg.norm(u));nv=float(np.linalg.norm(v))
+    if (not np.isfinite(u).all() or not np.isfinite(v).all() or not np.isfinite(extents).all()
+            or nu<=1e-12 or nv<=1e-12):
+        return {"axes":{},"relative_extents":{"L":None,"W":None,"H":None},
+                "edge_pairs":{},"vertical_basis":None,"status":"wall_plane_basis_degenerate"}
+    u=u/nu;v=v/nv
+    if abs(float(u[2]))>=abs(float(v[2])):
+        axis_l,span_l,axis_h,span_h=v,float(extents[1]),u,float(extents[0])
+        vertical_basis="basis_u"
+        edge_pairs={"L":[(0,2),(1,3)],"H":[(0,1),(2,3)]}
+    else:
+        axis_l,span_l,axis_h,span_h=u,float(extents[0]),v,float(extents[1])
+        vertical_basis="basis_v"
+        edge_pairs={"L":[(0,1),(2,3)],"H":[(0,2),(1,3)]}
+    normal=plane.get("normal")
+    axes={"L":axis_l.tolist(),"H":axis_h.tolist()}
+    if normal is not None:
+        w=np.asarray(normal,dtype=float).reshape(3)
+        norm=float(np.linalg.norm(w))
+        if np.isfinite(w).all() and norm>1e-12:
+            axes["W"]=(w/norm).tolist()
+    return {"axes":axes,"relative_extents":{"L":span_l,"W":None,"H":span_h},
+            "edge_pairs":edge_pairs,"vertical_basis":vertical_basis,"status":"mapped_from_room_z_up"}
+
+
 def robust_obb(points_room: np.ndarray) -> dict:
     """Observed-surface horizontal PCA box; Z remains vertical and is never sorted."""
     p = np.asarray(points_room, dtype=np.float64)

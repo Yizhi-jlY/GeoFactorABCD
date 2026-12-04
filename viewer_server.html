@@ -88,7 +88,9 @@ function cornerPoints(o){
 }
 function makeObjectGroup(o){
   const pts=cornerPoints(o);if(!pts.length)return null;const g=new THREE.Group();
-  const edgeSpec=o.geometry_model==='wall_plane'?{L:[[0,1],[2,3]],H:[[0,2],[1,3]]}:{L:[[0,1],[2,3],[4,5],[6,7]],W:[[0,2],[1,3],[4,6],[5,7]],H:[[0,4],[1,5],[2,6],[3,7]]};
+  const wall=o.wall_plane||{},isPlane=o.geometry_model==='wall_plane',uVertical=isPlane&&Math.abs(Number(wall.basis_u?.[2]||0))>=Math.abs(Number(wall.basis_v?.[2]||0));
+  const edgeSpec=isPlane?(uVertical?{L:[[0,2],[1,3]],H:[[0,1],[2,3]]}:{L:[[0,1],[2,3]],H:[[0,2],[1,3]]}):
+    {L:[[0,1],[2,3],[4,5],[6,7]],W:[[0,2],[1,3],[4,6],[5,7]],H:[[0,4],[1,5],[2,6],[3,7]]};
   const positions=[],colors=[];const palette={L:[.92,.12,.12],W:[.12,.82,.25],H:[.16,.36,.98]};
   for(const [axis,pairs] of Object.entries(edgeSpec))for(const [a,b] of pairs){positions.push(...pts[a].toArray(),...pts[b].toArray());colors.push(...palette[axis],...palette[axis]);}
   const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geom.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));

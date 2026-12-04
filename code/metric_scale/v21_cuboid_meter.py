@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from geometry_core import wall_plane_lwh_mapping
 
 from metric_scale.common import environment_record, read_json, sha256_file, write_json
 from metric_scale.v22_length_anchor import solve_room_length
@@ -42,6 +43,11 @@ def _axis_vector(value: Any) -> list[float] | None:
 
 
 def _relative_edge(obj: dict[str, Any], axis: str) -> tuple[float | None, str | None]:
+    if obj.get("geometry_model")=="wall_plane":
+        mapped=wall_plane_lwh_mapping(obj.get("wall_plane") or {})
+        value=(mapped.get("relative_extents") or {}).get(axis)
+        if value is not None and math.isfinite(float(value)) and float(value)>0:
+            return float(value),"wall_plane.plane_extents_mapped_to_room_z_up_LWH"
     dim = (obj.get("dimensions") or {}).get(axis) or {}
     candidates = [(dim.get("observed_extent_relative"), "dimensions.observed_extent_relative"),
                   ((obj.get("observed_extent") or {}).get(axis), "observed_extent")]
@@ -185,6 +191,14 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
     counts = {axis: 0 for axis in "LWH"}
     for obj in objects:
         out = json.loads(json.dumps(obj))
+        wall_mapping=None
+        if obj.get("geometry_model")=="wall_plane":
+            wall_mapping=wall_plane_lwh_mapping(obj.get("wall_plane") or {})
+            if wall_mapping.get("axes"):
+                out["local_axes"]={**(obj.get("local_axes") or {}),**wall_mapping["axes"]}
+                out["wall_plane_axis_mapping"]={"status":wall_mapping["status"],
+                                                  "vertical_basis":wall_mapping["vertical_basis"],
+                                                  "source":"wall_plane.basis_u/basis_v z-component in room Z-up frame"}
         relative: dict[str, Any] = {}
         estimate: dict[str, float | None] = {}
         uncertainty: dict[str, Any] = {}
@@ -229,7 +243,7 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
             for axis in "LWH":
                 if relative[axis] is None:
                     continue
-                vector = _axis_vector(local_axes.get(axis))
+                vector = _axis_vector((out.get("local_axes") or local_axes).get(axis))
                 if vector is None:
                     continue
                 rel = float(relative[axis]["value"])
@@ -263,6 +277,9 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
                                "identifiability": "relative_edge_scaled_with_low_confidence_scale" if scale else "not_metric_identifiable",
                                "supporting_anchors": route.get("supporting_anchors", []),
                                "geometry_model": obj.get("geometry_model"),
+                               "local_axes": out.get("local_axes"),
+                               "wall_plane": obj.get("wall_plane") if obj.get("geometry_model")=="wall_plane" else None,
+                               "wall_plane_axis_mapping": out.get("wall_plane_axis_mapping"),
                                "surface_completeness": obj.get("surface_completeness"),
                                "observed_views": obj.get("observed_views"),
                                "axis_segments": line_segments,

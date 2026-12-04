@@ -10,7 +10,7 @@ import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from geometry_core import original_to_network_xy
+from geometry_core import original_to_network_xy, wall_plane_lwh_mapping
 
 COLORS = {"L": (235, 45, 45), "W": (30, 200, 70), "H": (40, 105, 245)}
 EDGES = {"L": [(0,1),(2,3),(4,5),(6,7)],
@@ -80,21 +80,10 @@ def _plane_corners(obj: dict) -> tuple[np.ndarray, dict[str, float]]:
 
 def _plane_edge_axes(obj: dict, scale_reliable: bool) -> tuple[dict, dict]:
     plane=obj.get("wall_plane") or {}
-    u=np.asarray(plane.get("basis_u",[1,0,0]),dtype=float)
-    v=np.asarray(plane.get("basis_v",[0,1,0]),dtype=float)
-    ext=plane.get("plane_extents",[None,None])
-    if ext[0] is None or ext[1] is None:
-        return {},{}
-    # Plane extents map to horizontal span (L) and vertical span (H); no W is inferred.
-    u_is_vertical=abs(float(u[2])) >= abs(float(v[2]))
-    if u_is_vertical:
-        mapping={"H":([ (0,1),(2,3) ],float(ext[0])),
-                 "L":([ (0,2),(1,3) ],float(ext[1]))}
-    else:
-        mapping={"L":([ (0,1),(2,3) ],float(ext[0])),
-                 "H":([ (0,2),(1,3) ],float(ext[1]))}
-    axis_edges={k:v[0] for k,v in mapping.items()}
-    axis_values={k:v[1] for k,v in mapping.items()}
+    axis_map=wall_plane_lwh_mapping(plane)
+    if axis_map["vertical_basis"] is None:return {},{}
+    axis_edges=axis_map["edge_pairs"]
+    axis_values=axis_map["relative_extents"]
     return axis_edges,axis_values
 
 
