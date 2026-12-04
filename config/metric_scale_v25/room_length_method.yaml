@@ -1,0 +1,23 @@
+# User-corrected axis mapping for the V2.2 room-anchor method.
+method_source_version: "OfficeBlind_V2.2 room-wall method, corrected anchor axis"
+seed: 42
+bootstrap: 500
+anchor_axis: "room_length"
+door_window_vector_axis: "room_length"
+room_wall:
+  distance_threshold_relative: 0.018
+  max_tilt_deg: 16
+  angular_pair_tolerance_deg: 12
+  min_support_ratio: 0.025
+  min_wall_shared_span: 0.45
+  min_floor_span: 0.70
+  min_boundary_witness: 0.08
+  anchor_log_disagreement: 0.18
+length_fallback:
+  use_door_window_wall_plane_center_span_as_diagnostic: true
+  accept_as_complete_room_boundary: false
+  confidence: "low"
+object_dimension_gate:
+  minimum_axis_confidence: 0.50
+  minimum_observed_views: 2
+  exclude_wall_plane_thickness_axis: true

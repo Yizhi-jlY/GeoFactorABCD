@@ -1,0 +1,52 @@
+schema_version: "1.0"
+project: "GeoFactor OfficeBlind V2.5"
+case_id: "replace_with_case_id"
+units: "m"
+coordinate_frame:
+  name: "room_local"
+  handedness: "right"
+  axes:
+    x:
+      dimension_key: "room_length"
+      positive_direction: "user-defined"
+    y:
+      dimension_key: "room_width"
+      positive_direction: "perpendicular_to_room_length"
+    z:
+      positive_direction: "floor_to_ceiling"
+  axis_mapping_source: "user-provided measurement notes"
+room_anchors:
+  enabled: true
+  dimensions:
+    room_length:
+      value_m: null
+      axis: "x"
+      measurement_uncertainty_m: null
+      source: "user-supplied calibration input"
+      user_confirmed: false
+      use_for_scale_calibration: true
+      use_as_independent_test_target: false
+    room_width:
+      value_m: null
+      axis: "y"
+      measurement_uncertainty_m: null
+      source: "user-supplied calibration input"
+      user_confirmed: false
+      use_for_scale_calibration: true
+      use_as_independent_test_target: false
+  fitting:
+    model: "single_global_isotropic_scale"
+    objective: "robust_log_scale_residual"
+    loss: "huber"
+    allow_horizontal_axis_swap: true
+    anchor_weights:
+      room_length: 1.0
+      room_width: 1.0
+    uncertainty_policy: "Unknown measurement uncertainties remain null; do not assume zero."
+data_isolation:
+  allow_office_furniture_measurement_values_during_inference: false
+  allow_office_furniture_tape_measurement_photos_during_inference: false
+  allow_sealed_ground_truth_during_inference: false
+  allow_hidden_furniture_measurements_for_parameter_tuning: false
+  room_dimensions_used_as_independent_accuracy_targets: false
+  freeze_prediction_artifacts_before_independent_evaluation: true

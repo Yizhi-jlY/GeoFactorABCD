@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>GeoFactor Office V2 · Blind Reconstruction</title>
+  <script type="importmap">{"imports":{"three":"./viewer_assets/vendor/three.module.js"}}</script>
+  <style>
+    :root{color-scheme:dark;--bg:#0c1118;--panel:#141c26;--line:#263341;--muted:#97a9b8;--ink:#e8f0f5;--teal:#59d4c1}
+    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,Segoe UI,Arial,sans-serif}
+    header{height:58px;padding:10px 18px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between}
+    header strong{font-size:16px}.status{color:var(--muted);font-size:12px}
+    main{height:calc(100vh - 58px);display:grid;grid-template-columns:minmax(420px,1fr) 330px;gap:0}
+    #scene{position:relative;min-height:400px;background:radial-gradient(ellipse at 50% 42%,#182330,#0a0f15 70%)}
+    #canvas{position:absolute;inset:0}.scene-actions{position:absolute;top:14px;left:14px;display:flex;gap:8px;z-index:3}
+    button,.small-button{background:#1b2b37;color:var(--ink);border:1px solid #385064;border-radius:8px;padding:7px 11px;cursor:pointer}
+    button:hover{border-color:var(--teal)}.hint{position:absolute;bottom:12px;left:15px;color:#a8b8c3;font-size:12px;background:#0b1119c9;padding:7px 10px;border-radius:6px}
+    #side{background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:14px}
+    .panel-title{font-size:15px;font-weight:700;margin:0 0 10px}.card{background:#0f161e;border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:12px}
+    .row{display:flex;align-items:center;gap:8px;margin:7px 0;color:#d6e0e6}.row label{flex:1}.muted{color:var(--muted);font-size:12px}
+    #photo{width:100%;max-height:245px;object-fit:contain;background:#070b10;border-radius:7px;cursor:pointer}
+    select{width:100%;padding:7px;background:#0b1117;color:var(--ink);border:1px solid var(--line);border-radius:6px}
+    #selectedDetails{white-space:pre-wrap;color:#dce6eb;font-size:12px;margin-top:8px}
+    #objectList{display:flex;flex-direction:column;gap:6px;max-height:42vh;overflow:auto}
+    .object-item{border:1px solid var(--line);border-radius:7px;padding:8px;background:#101821;cursor:pointer}
+    .object-item.selected{border-color:var(--teal);box-shadow:0 0 0 1px #59d4c144}.object-name{font-weight:650}.object-meta{font-size:11px;color:var(--muted);margin-top:3px}
+    .axis-key{display:flex;gap:10px;margin-top:7px;font-size:11px;color:var(--muted)}.swatch{width:9px;height:9px;display:inline-block;border-radius:50%;margin-right:4px}
+    .banner{font-size:11px;color:#e7c98c;background:#2a2417;border:1px solid #574726;border-radius:7px;padding:7px;margin-bottom:10px}
+    @media(max-width:850px){main{grid-template-columns:1fr;grid-template-rows:58vh 1fr;height:auto}#side{border-left:0;border-top:1px solid var(--line)}}
+  </style>
+</head>
+<body>
+  <header><strong>GeoFactor Office V2 · Blind Reconstruction</strong><span class="status" id="status">Loading reconstruction…</span></header>
+  <main>
+    <section id="scene"><div id="canvas"></div>
+      <div class="scene-actions"><button id="fit">Fit scene</button><button id="reset">Reset view</button></div>
+      <div class="hint">Drag: orbit · Wheel: zoom · Right drag: pan · Click an object outline to link its photo</div>
+    </section>
+    <aside id="side">
+      <div class="banner" id="scaleBanner">Only the RGB points and observed surface outlines are shown. No hidden furniture surfaces are fabricated.</div>
+      <section class="card"><h2 class="panel-title">Linked 2D view</h2><select id="viewSelect"></select><div style="height:8px"></div><img id="photo" alt="linked original or annotated image"/><div class="muted" id="photoCaption"></div><div id="selectedDetails">Select a physical instance or image view.</div></section>
+      <section class="card"><h2 class="panel-title">Scene controls</h2>
+        <div class="row"><input id="showEdges" type="checkbox" checked/><label for="showEdges">Show observed OBB/plane outlines</label></div>
+        <div class="row"><input id="showPointCloud" type="checkbox" checked/><label for="showPointCloud">Show RGB point cloud</label></div>
+        <div class="axis-key"><span><i class="swatch" style="background:#eb2d2d"></i>L</span><span><i class="swatch" style="background:#1ec846"></i>W</span><span><i class="swatch" style="background:#2869f5"></i>H</span></div>
+        <div id="categoryFilters"></div>
+      </section>
+      <section><h2 class="panel-title">Physical instances</h2><div id="objectList"></div></section>
+    </aside>
+  </main>
+<div id="fileProtocolNotice" style="display:none;position:fixed;inset:16px 16px auto 16px;z-index:20;background:#462c12;border:1px solid #c38b36;border-radius:10px;padding:16px;color:#fff4dc;box-shadow:0 8px 30px #0009">
+  <strong>请从本地启动器打开 Viewer</strong><br />
+  浏览器直接打开 HTML 文件时无法读取同目录的实验数据。请关闭此页，在本地 V2 文件夹双击 <code>open_viewer.cmd</code>，或运行 <code>run_viewer.ps1</code>。Viewer 和实验结果都在这个文件夹中。
+</div>
+<script>
+if (location.protocol === 'file:') {
+  document.getElementById('fileProtocolNotice').style.display = 'block';
+  document.getElementById('status').textContent = '需要本地 Viewer 启动器';
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from './viewer_assets/vendor/OrbitControls.js';
+import {PLYLoader} from './viewer_assets/vendor/PLYLoader.js';
+
+const $=id=>document.getElementById(id); const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize($('canvas').clientWidth,$('canvas').clientHeight); renderer.outputColorSpace=THREE.SRGBColorSpace; $('canvas').appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0b1118);
+const camera=new THREE.PerspectiveCamera(55,1,0.001,10000); camera.position.set(5,4,6);
+const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.dampingFactor=.08;
+scene.add(new THREE.HemisphereLight(0xcbe9ff,0x25303a,1.25));
+const axes=new THREE.AxesHelper(0.5); axes.material.transparent=true; axes.material.opacity=.42; scene.add(axes);
+const room=new THREE.Group(); room.rotation.x=-Math.PI/2; scene.add(room); // R01 Z-up -> Three.js Y-up
+let pointCloud=null, objects=[], objectGroups=new Map(), selectedId=null, viewRows=[], annotationByView={};
+let bboxTargets=[]; const raycaster=new THREE.Raycaster(); raycaster.params.Line.threshold=.06; const pointer=new THREE.Vector2();
+
+function sizeText(o){return ['L','W','H'].map(a=>{const d=(o.dimensions||{})[a]||{}; if(d.value!=null)return `${a} ${Number(d.value).toFixed(2)} ${d.unit||''} (${d.identifiability||''})`; const e=(o.observed_extent||{})[a]; return e!=null?`${a} observed ${Number(e).toFixed(2)} rel`:`${a} not identifiable`;}).join(' · ')}
+function cornerPoints(o){
+  if(o.geometry_model==='wall_plane'){
+    const p=o.wall_plane||{}; if(p.status!=='fitted_observed_plane')return [];
+    const c=new THREE.Vector3(...p.center),u=new THREE.Vector3(...p.basis_u),v=new THREE.Vector3(...p.basis_v),e=p.plane_extents||[];
+    if(e.length<2)return []; return [[-1,-1],[1,-1],[-1,1],[1,1]].map(([a,b])=>c.clone().addScaledVector(u,a*e[0]/2).addScaledVector(v,b*e[1]/2));
+  }
+  const c=o.center,axes=o.local_axes||{},ex=o.observed_extent||{}; if(!c||!axes.L||!axes.W||!axes.H)return [];
+  const d={}; for(const a of ['L','W','H']) d[a]=(o.dimensions||{})[a]?.value ?? ex[a]; if(['L','W','H'].some(a=>d[a]==null))return [];
+  const C=new THREE.Vector3(...c),A={};for(const a of ['L','W','H'])A[a]=new THREE.Vector3(...axes[a]).normalize();
+  const out=[];for(const z of [-.5,.5])for(const y of [-.5,.5])for(const x of [-.5,.5])out.push(C.clone().addScaledVector(A.L,x*d.L).addScaledVector(A.W,y*d.W).addScaledVector(A.H,z*d.H));return out;
+}
+function makeObjectGroup(o){
+  const pts=cornerPoints(o);if(!pts.length)return null;const g=new THREE.Group();
+  const edgeSpec=o.geometry_model==='wall_plane'?{L:[[0,1],[2,3]],H:[[0,2],[1,3]]}:{L:[[0,1],[2,3],[4,5],[6,7]],W:[[0,2],[1,3],[4,6],[5,7]],H:[[0,4],[1,5],[2,6],[3,7]]};
+  const positions=[],colors=[];const palette={L:[.92,.12,.12],W:[.12,.82,.25],H:[.16,.36,.98]};
+  for(const [axis,pairs] of Object.entries(edgeSpec))for(const [a,b] of pairs){positions.push(...pts[a].toArray(),...pts[b].toArray());colors.push(...palette[axis],...palette[axis]);}
+  const geom=new THREE.BufferGeometry();geom.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geom.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  const line=new THREE.LineSegments(geom,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:.9}));line.userData={id:o.physical_object_id,kind:'outline'};g.add(line);
+  // Invisible face mesh is used only for hit testing; it is never rendered as a furniture surface.
+  if(pts.length===8){const ids=[0,1,3,0,3,2,4,6,7,4,7,5,0,4,5,0,5,1,2,3,7,2,7,6,0,2,6,0,6,4,1,5,7,1,7,3];const hitGeom=new THREE.BufferGeometry();hitGeom.setAttribute('position',new THREE.Float32BufferAttribute(pts.flatMap(x=>x.toArray()),3));hitGeom.setIndex(ids);hitGeom.computeVertexNormals();const hit=new THREE.Mesh(hitGeom,new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false,side:THREE.DoubleSide}));hit.userData={id:o.physical_object_id,kind:'hit'};g.add(hit);bboxTargets.push(hit);}
+  g.userData={id:o.physical_object_id,category:o.category}; room.add(g); objectGroups.set(o.physical_object_id,g);return g;
+}
+function selectObject(id,source='3d'){
+  selectedId=id;
+  for(const [key,g] of objectGroups){const selected=key===id;g.traverse(x=>{if(x.isLineSegments)x.material.opacity=selected?1:.55;});}
+  document.querySelectorAll('.object-item').forEach(x=>x.classList.toggle('selected',x.dataset.id===id));
+  const o=objects.find(x=>x.physical_object_id===id);if(!o)return;
+  $('selectedDetails').textContent=`${o.name} · ${id}\n${sizeText(o)}\nscale: ${o.scale_source||'unknown'} · ${o.scale_confidence||'unknown'}\n${o.surface_completeness||''}`;
+  const viewId=(o.observation_ids||[]).map(x=>x.split('|inst:')[0])[0]; if(viewId&&source!=='2d')setView(viewId);
+}
+function setView(viewId){
+  const row=viewRows.find(x=>x.observation_id===viewId);if(!row)return;
+  $('viewSelect').value=viewId; const stem=row.original_path.split('/').pop().replace(/\.[^.]+$/,'');
+  const kind=row.source_kind==='static_photo'?'static':'video';
+  const annotated=`./annotated/${kind}/${stem}_dimensions.png`;
+  const raw=`./blind_input/${row.original_path}`;
+  $('photo').onerror=()=>{$('photo').onerror=null;$('photo').src=raw;}; $('photo').src=annotated;
+  $('photoCaption').textContent=`${row.observation_id}${row.timestamp_ms?` · t=${(Number(row.timestamp_ms)/1000).toFixed(2)}s`:''}`;
+  const present=new Set(objects.filter(o=>(o.observation_ids||[]).some(x=>x.startsWith(viewId+'|inst:'))).map(o=>o.physical_object_id));
+  if(sourceSelection==='3d'&&selectedId){
+    const obj=objects.find(x=>x.physical_object_id===selectedId);
+    if(obj)$('selectedDetails').textContent=`${obj.name} · ${selectedId}\n${sizeText(obj)}\nscale: ${obj.scale_source||'unknown'} · ${obj.scale_confidence||'unknown'}\n${obj.surface_completeness||''}${present.has(selectedId)?'\n当前照片观测到此实例。':'\n当前照片未直接观测到此实例。'}`;
+    document.querySelectorAll('.object-item').forEach(el=>el.classList.toggle('selected',el.dataset.id===selectedId));
+    for(const [id,g] of objectGroups)g.traverse(x=>{if(x.isLineSegments)x.material.opacity=id===selectedId?1:(present.has(id)?.52:.22);});
+  }else{
+    selectedId=null;
+    $('selectedDetails').textContent=`当前视图关联 ${present.size} 个三维实例。`;
+    document.querySelectorAll('.object-item').forEach(el=>el.classList.toggle('selected',present.has(el.dataset.id)));
+    for(const [id,g] of objectGroups)g.traverse(x=>{if(x.isLineSegments)x.material.opacity=present.has(id)?.95:.35;});
+  }
+}
+let sourceSelection='';
+function fitScene(){const box=new THREE.Box3().setFromObject(room);if(box.isEmpty())return;const center=box.getCenter(new THREE.Vector3()),size=box.getSize(new THREE.Vector3());const d=Math.max(size.x,size.y,size.z,1);controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(d*1.3,d*.95,d*1.4));camera.near=Math.max(d/5000,.001);camera.far=d*100;camera.updateProjectionMatrix();controls.update();}
+function resize(){const w=$('canvas').clientWidth,h=$('canvas').clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+window.addEventListener('resize',resize); $('fit').onclick=fitScene; $('reset').onclick=()=>{camera.position.set(5,4,6);controls.target.set(0,0,0);controls.update();};
+$('showEdges').onchange=e=>{for(const g of objectGroups.values())g.visible=e.target.checked&&($('categoryFilters').querySelector(`[data-cat="${g.userData.category}"]`)?.checked??true);};
+$('showPointCloud').onchange=e=>{if(pointCloud)pointCloud.visible=e.target.checked;};
+$('viewSelect').onchange=e=>{sourceSelection='2d';setView(e.target.value);};$('photo').onclick=()=>{sourceSelection='2d';};
+renderer.domElement.addEventListener('pointerdown',e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects(bboxTargets,false);if(hits.length){const id=hits[0].object.userData.id;sourceSelection='3d';selectObject(id,'3d');}});
+
+function parseCSV(s){const rows=[];let row=[],field='',q=false;for(let i=0;i<s.length;i++){const c=s[i];if(q){if(c==='"'&&s[i+1]==='"'){field+='"';i++;}else if(c==='"')q=false;else field+=c;}else if(c==='"')q=true;else if(c===','){row.push(field);field='';}else if(c==='\n'){row.push(field);rows.push(row);row=[];field='';}else if(c!=='\r')field+=c;}if(field.length||row.length){row.push(field);rows.push(row);}const h=rows.shift().map((x,i)=>i===0?x.replace(/^\uFEFF/,''):x);return rows.filter(r=>r.length===h.length).map(r=>Object.fromEntries(h.map((k,i)=>[k,r[i]])));}
+async function load(){
+  const [pred,cloud,images,ann]=await Promise.all([
+    fetch('./predictions.json').then(x=>{if(!x.ok)throw Error('predictions.json missing');return x.json();}),
+    new PLYLoader().loadAsync('./room_cloud_rgb.ply'),
+    fetch('./inference_image_list.csv').then(x=>{if(!x.ok)throw Error('inference_image_list.csv missing');return x.text();}),
+    fetch('./dimension_annotations.json').then(x=>x.ok?x.json():({views:[]}))
+  ]);
+  objects=pred.objects||[];viewRows=parseCSV(images);annotationByView=Object.fromEntries((ann.views||[]).map(x=>[x.view_id,x]));
+  const pm=new THREE.PointsMaterial({size:.012,vertexColors:cloud.hasAttribute('color'),sizeAttenuation:true});pointCloud=new THREE.Points(cloud,pm);room.add(pointCloud);
+  const cats=[...new Set(objects.map(o=>o.category))].sort();
+  for(const cat of cats){const div=document.createElement('div');div.className='row';div.innerHTML=`<input type="checkbox" checked data-cat="${cat}" id="cat_${cat}"><label for="cat_${cat}">${cat} (${objects.filter(o=>o.category===cat).length})</label>`;$('categoryFilters').appendChild(div);div.querySelector('input').onchange=e=>{for(const o of objects.filter(x=>x.category===cat)){const g=objectGroups.get(o.physical_object_id);if(g)g.visible=e.target.checked&&$('showEdges').checked;}};}
+  for(const o of objects){makeObjectGroup(o);const el=document.createElement('div');el.className='object-item';el.dataset.id=o.physical_object_id;const name=document.createElement('div');name.className='object-name';name.textContent=`${o.name} · ${o.physical_object_id}`;const dims=document.createElement('div');dims.className='object-meta';dims.textContent=sizeText(o);const meta=document.createElement('div');meta.className='object-meta';meta.textContent=`${o.observed_views||0} views · ${o.geometry_model||''}`;el.append(name,dims,meta);el.onclick=()=>{sourceSelection='3d';selectObject(o.physical_object_id,'3d');};$('objectList').appendChild(el);}
+  const select=$('viewSelect');for(const r of viewRows){const op=document.createElement('option');op.value=r.observation_id;op.textContent=`${r.source_kind==='static_photo'?'Photo':'Video'} · ${r.observation_id}${r.timestamp_ms?` · ${(Number(r.timestamp_ms)/1000).toFixed(1)}s`:''}`;select.appendChild(op);}
+  const sc=pred.scale_status||'unknown';$('scaleBanner').textContent=`Scale: ${sc}. The scene uses actual RGB colored observed points. Furniture geometry is shown as partial observed-surface outlines; hidden surfaces are not synthesized.`;
+  $('status').textContent=`${objects.length} physical instances · ${viewRows.length} linked views · RGB point cloud loaded`;
+  $('photo').src='./blind_input/'+viewRows[0].original_path;setView(viewRows[0].observation_id);fitScene();
+}
+load().catch(e=>{$('status').textContent=`Load failed: ${e.message}`;console.error(e);});
+function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
+</script>
+</body></html>

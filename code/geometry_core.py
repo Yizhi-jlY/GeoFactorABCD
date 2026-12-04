@@ -1,0 +1,399 @@
+"""Auditable geometric primitives for the blind office reconstruction.
+
+Coordinate convention: VGGT input/output uses OpenCV camera axes (x right, y down,
+z forward). VGGT ``ext`` is world-to-camera [R|t]. The delivered room frame is right
+handed with X/Y horizontal and Z up. No per-case tape measurement is read here.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+
+@dataclass(frozen=True)
+class PadTransform:
+    original_width: int
+    original_height: int
+    target_size: int
+    resized_width: int
+    resized_height: int
+    pad_left: int
+    pad_top: int
+    scale_x: float
+    scale_y: float
+    # Pixel-center-aware affine map from original pixels to network pixels.
+    affine_original_to_network: np.ndarray
+
+
+def pad_transform(width: int, height: int, target: int = 518, multiple: int = 14) -> PadTransform:
+    """Match VGGT ``load_and_preprocess_images(mode='pad')`` and save its affine map."""
+    if width <= 0 or height <= 0:
+        raise ValueError("image dimensions must be positive")
+    if width >= height:
+        new_w = target
+        new_h = round(height * (new_w / width) / multiple) * multiple
+    else:
+        new_h = target
+        new_w = round(width * (new_h / height) / multiple) * multiple
+    new_w = min(target, max(multiple, new_w))
+    new_h = min(target, max(multiple, new_h))
+    left = (target - new_w) // 2
+    top = (target - new_h) // 2
+    sx, sy = new_w / width, new_h / height
+    # PIL resize uses pixel centers; include the half-pixel offset in K mapping.
+    A = np.array([[sx, 0.0, left + (sx - 1.0) / 2.0],
+                  [0.0, sy, top + (sy - 1.0) / 2.0],
+                  [0.0, 0.0, 1.0]], dtype=np.float64)
+    return PadTransform(width, height, target, new_w, new_h, left, top, sx, sy, A)
+
+
+def intrinsics_network_to_original(K_network: np.ndarray, transform: PadTransform) -> np.ndarray:
+    """Map pinhole intrinsics from padded VGGT input pixels back to original pixels."""
+    K = np.asarray(K_network, dtype=np.float64)
+    if K.shape != (3, 3):
+        raise ValueError(f"K must be 3x3, got {K.shape}")
+    return np.linalg.inv(transform.affine_original_to_network) @ K
+
+
+def original_to_network_xy(xy: np.ndarray, transform: PadTransform) -> np.ndarray:
+    p = np.asarray(xy, dtype=np.float64)
+    return p @ transform.affine_original_to_network[:2, :2].T + transform.affine_original_to_network[:2, 2]
+
+
+def network_to_original_xy(xy: np.ndarray, transform: PadTransform) -> np.ndarray:
+    p = np.asarray(xy, dtype=np.float64)
+    A = transform.affine_original_to_network
+    return (p - A[:2, 2]) @ np.linalg.inv(A[:2, :2]).T
+
+
+def transform_mask_to_network(mask: np.ndarray, transform: PadTransform) -> np.ndarray:
+    """Nearest-neighbour mask resize plus zero padding; padded pixels stay invalid."""
+    import cv2
+    m = np.asarray(mask, dtype=np.uint8)
+    if m.shape != (transform.original_height, transform.original_width):
+        raise ValueError("mask dimensions do not match its original image")
+    resized = cv2.resize(m, (transform.resized_width, transform.resized_height),
+                         interpolation=cv2.INTER_NEAREST)
+    out = np.zeros((transform.target_size, transform.target_size), dtype=bool)
+    y0, x0 = transform.pad_top, transform.pad_left
+    out[y0:y0 + transform.resized_height, x0:x0 + transform.resized_width] = resized > 0
+    return out
+
+
+def transform_rgb_to_network(rgb: np.ndarray, transform: PadTransform,
+                             fill: int = 255) -> np.ndarray:
+    import cv2
+    arr = np.asarray(rgb)
+    if arr.shape[:2] != (transform.original_height, transform.original_width):
+        raise ValueError("RGB dimensions do not match transform")
+    resized = cv2.resize(arr, (transform.resized_width, transform.resized_height),
+                         interpolation=cv2.INTER_CUBIC)
+    out = np.full((transform.target_size, transform.target_size, 3), fill, dtype=np.uint8)
+    y0, x0 = transform.pad_top, transform.pad_left
+    out[y0:y0 + transform.resized_height, x0:x0 + transform.resized_width] = resized
+    return out
+
+
+def transform_depth_to_network(depth: np.ndarray, transform: PadTransform,
+                               invalid: float = np.nan) -> np.ndarray:
+    import cv2
+    d = np.asarray(depth, dtype=np.float32)
+    if d.shape != (transform.original_height, transform.original_width):
+        raise ValueError("depth dimensions do not match transform")
+    resized = cv2.resize(d, (transform.resized_width, transform.resized_height),
+                         interpolation=cv2.INTER_LINEAR)
+    out = np.full((transform.target_size, transform.target_size), invalid, dtype=np.float32)
+    y0, x0 = transform.pad_top, transform.pad_left
+    out[y0:y0 + transform.resized_height, x0:x0 + transform.resized_width] = resized
+    return out
+
+
+def transform_record(t: PadTransform) -> dict[str, Any]:
+    return {"original_width": t.original_width, "original_height": t.original_height,
+            "target_size": t.target_size, "resized_width": t.resized_width,
+            "resized_height": t.resized_height, "pad_left": t.pad_left,
+            "pad_top": t.pad_top, "scale_x": t.scale_x, "scale_y": t.scale_y,
+            "affine_original_to_network": t.affine_original_to_network.tolist(),
+            "pixel_coordinate_convention": "pixel centers; half-pixel resize offset included"}
+
+
+def camera_to_world(ext_w2c: np.ndarray) -> np.ndarray:
+    """Invert VGGT's world-to-camera [R|t] into camera-to-world 4x4."""
+    ext = np.asarray(ext_w2c, dtype=np.float64)
+    if ext.shape != (3, 4):
+        raise ValueError(f"world-to-camera ext must be 3x4, got {ext.shape}")
+    T = np.eye(4, dtype=np.float64)
+    T[:3, :4] = ext
+    return np.linalg.inv(T)
+
+
+def world_to_camera(points_world: np.ndarray, ext_w2c: np.ndarray) -> np.ndarray:
+    p = np.asarray(points_world, dtype=np.float64)
+    ext = np.asarray(ext_w2c, dtype=np.float64)
+    return p @ ext[:, :3].T + ext[:, 3]
+
+
+def project(points_camera: np.ndarray, K: np.ndarray) -> np.ndarray:
+    p = np.asarray(points_camera, dtype=np.float64)
+    z = p[..., 2]
+    xy = np.full(p.shape[:-1] + (2,), np.nan, dtype=np.float64)
+    ok = np.isfinite(p).all(axis=-1) & (z > 1e-8)
+    xy[..., 0][ok] = K[0, 0] * p[..., 0][ok] / z[ok] + K[0, 2]
+    xy[..., 1][ok] = K[1, 1] * p[..., 1][ok] / z[ok] + K[1, 2]
+    return xy
+
+
+def reprojection_audit(world_points: np.ndarray, ext_w2c: np.ndarray, K_network: np.ndarray,
+                       valid_pixels: np.ndarray | None = None, stride: int = 10) -> dict:
+    """Self-projection check for VGGT world_points/ext/intr consistency in network pixels."""
+    pts = np.asarray(world_points, dtype=np.float64)
+    h, w = pts.shape[:2]
+    yy, xx = np.mgrid[0:h:stride, 0:w:stride]
+    q = pts[::stride, ::stride].reshape(-1, 3)
+    net_xy = np.stack([xx.reshape(-1), yy.reshape(-1)], axis=1).astype(np.float64)
+    ok = np.isfinite(q).all(axis=1)
+    if valid_pixels is not None:
+        ok &= np.asarray(valid_pixels, dtype=bool)[::stride, ::stride].reshape(-1)
+    cam = world_to_camera(q[ok], ext_w2c)
+    predicted = project(cam, np.asarray(K_network, dtype=np.float64))
+    err = np.linalg.norm(predicted - net_xy[ok], axis=1)
+    err = err[np.isfinite(err)]
+    if not err.size:
+        return {"n": 0, "median_px": None, "p95_px": None, "max_px": None}
+    return {"n": int(err.size), "median_px": float(np.median(err)),
+            "p95_px": float(np.percentile(err, 95)), "max_px": float(np.max(err))}
+
+
+def _huber(x: np.ndarray, delta: float) -> np.ndarray:
+    a = np.abs(x)
+    return np.where(a <= delta, 0.5 * x * x, delta * (a - 0.5 * delta))
+
+
+def _fit_huber_location(views: list[tuple[np.ndarray, np.ndarray]],
+                        delta: float = 0.15, iterations: int = 20) -> float:
+    alpha = float(np.median(np.concatenate([x for x, _ in views])))
+    for _ in range(iterations):
+        means = []
+        for logs, weights in views:
+            residual = logs - alpha
+            robust = np.minimum(1.0, delta / np.maximum(np.abs(residual), 1e-12))
+            w = weights * robust
+            means.append(float(np.sum(w * logs) / max(float(w.sum()), 1e-12)))
+        updated = float(np.mean(means))
+        if abs(updated - alpha) < 1e-8:
+            break
+        alpha = updated
+    return alpha
+
+
+def estimate_global_scale(depth_vggt: list[np.ndarray], depth_unidepth: list[np.ndarray],
+                          confidence: list[np.ndarray], seed: int = 42,
+                          max_samples_per_view: int = 12000) -> dict:
+    """Robust joint log-depth fit over valid pixels with equal weight per camera.
+
+    Minimize sum_v mean_p w_vp * Huber(log(d_uni)-log(d_vggt)-alpha).
+    The estimate is exp(alpha); no per-view median or case measurement enters.
+    """
+    if not (len(depth_vggt) == len(depth_unidepth) == len(confidence)):
+        raise ValueError("depth/confidence lists must have equal lengths")
+    rng = np.random.default_rng(seed)
+    per_view: list[tuple[np.ndarray, np.ndarray]] = []
+    for dv, du, cf in zip(depth_vggt, depth_unidepth, confidence):
+        dv = np.asarray(dv, dtype=np.float64)
+        du = np.asarray(du, dtype=np.float64)
+        cf = np.asarray(cf, dtype=np.float64)
+        if dv.shape != du.shape or dv.shape != cf.shape:
+            raise ValueError("VGGT depth, UniDepth depth, confidence shapes must match")
+        good = np.isfinite(dv) & np.isfinite(du) & np.isfinite(cf) & (dv > 1e-4) & (du > 0.05)
+        if good.sum() < 100:
+            continue
+        threshold = np.quantile(cf[good], 0.35)
+        good &= cf >= threshold
+        idx = np.flatnonzero(good)
+        if len(idx) > max_samples_per_view:
+            idx = np.sort(rng.choice(idx, max_samples_per_view, replace=False))
+        ratio_log = np.log(du.flat[idx]) - np.log(dv.flat[idx])
+        w = cf.flat[idx]
+        w = np.clip(w / max(float(np.median(w)), 1e-8), 0.05, 5.0)
+        per_view.append((ratio_log, w))
+    if len(per_view) < 3:
+        return {"scale": None, "status": "not_identifiable",
+                "reason": "fewer_than_three_views_with_valid_overlap", "n_views": len(per_view)}
+    all_logs = np.concatenate([x for x, _ in per_view])
+    lo, hi = np.percentile(all_logs, [2, 98])
+    lo, hi = float(lo - 0.5), float(hi + 0.5)
+    alpha = _fit_huber_location(per_view)
+    alpha = float(np.clip(alpha, lo, hi))
+    scale = float(np.exp(alpha))
+    view_residuals = [logs - alpha for logs, _ in per_view]
+    view_medians = np.array([np.median(x) for x in view_residuals])
+    view_mad = np.array([1.4826 * np.median(np.abs(x - np.median(x))) for x in view_residuals])
+    # Camera bootstrap quantifies between-view uncertainty, not a hidden-size fit.
+    boot = []
+    for _ in range(120):
+        picked = rng.integers(0, len(per_view), len(per_view))
+        views_b = []
+        for i in picked:
+            logs_i, weights_i = per_view[i]
+            if len(logs_i) > 1500:
+                ids = rng.choice(len(logs_i), 1500, replace=False)
+                logs_i, weights_i = logs_i[ids], weights_i[ids]
+            views_b.append((logs_i, weights_i))
+        boot.append(float(np.exp(np.clip(_fit_huber_location(views_b, iterations=12), lo, hi))))
+    ci = np.percentile(boot, [2.5, 97.5]).tolist()
+    median_abs = float(np.median(np.abs(view_medians)))
+    spread = float(1.4826 * np.median(np.abs(view_medians - np.median(view_medians))))
+    if spread <= 0.15 and median_abs <= 0.15:
+        confidence_label = "medium"
+    elif spread <= 0.30 and median_abs <= 0.30:
+        confidence_label = "low"
+    else:
+        confidence_label = "unreliable"
+    return {"scale": scale, "status": "metric_model_prior_unverified",
+            "scale_source": "joint robust log-depth alignment: VGGT camera-space depth + UniDepth v2",
+            "confidence": confidence_label, "n_views": len(per_view),
+            "samples_per_view": [int(len(x)) for x, _ in per_view],
+            "view_log_residual_median": view_medians.tolist(),
+            "view_log_residual_mad": view_mad.tolist(),
+            "between_view_log_mad": spread,
+            "camera_bootstrap_scale_ci95": [float(x) for x in ci],
+            "objective": "equal-view mean of confidence-weighted Huber(0.15) log-depth residuals",
+            "used_ground_truth": False}
+
+
+def estimate_floor_frame(world_points: list[np.ndarray], confidence: list[np.ndarray],
+                         transforms: list[PadTransform], camera_to_world_mats: list[np.ndarray],
+                         seed: int = 42, iterations: int = 600,
+                         exclude_masks: list[np.ndarray] | None = None) -> dict:
+    """Find a candidate floor plane from lower image regions and make Z point upward."""
+    rng = np.random.default_rng(seed)
+    samples = []
+    exclude_masks = exclude_masks or [None] * len(world_points)
+    for pts, conf, tr, excluded in zip(world_points, confidence, transforms, exclude_masks):
+        h, w = pts.shape[:2]
+        y0 = tr.pad_top + int(tr.resized_height * 0.58)
+        finite_conf = np.isfinite(conf)
+        if not finite_conf.any():
+            continue
+        valid = np.isfinite(pts).all(axis=2) & finite_conf & (conf >= np.quantile(conf[finite_conf], 0.55))
+        valid[:y0] = False
+        if excluded is not None:
+            valid &= ~np.asarray(excluded, dtype=bool)
+        pix = pts[valid]
+        if len(pix) > 2500:
+            pix = pix[rng.choice(len(pix), 2500, replace=False)]
+        if len(pix):
+            samples.append(pix)
+    if not samples:
+        return {"status": "unreliable", "reason": "no_floor_candidate_points"}
+    X = np.concatenate(samples, axis=0)
+    if len(X) < 50:
+        return {"status": "unreliable", "reason": "too_few_floor_candidate_points"}
+    scale_span = float(np.linalg.norm(np.percentile(X, 95, axis=0) - np.percentile(X, 5, axis=0)))
+    threshold = max(scale_span * 0.004, 1e-5)
+    best = np.zeros(len(X), dtype=bool)
+    for _ in range(iterations):
+        ids = rng.choice(len(X), 3, replace=False)
+        p0, p1, p2 = X[ids]
+        n = np.cross(p1 - p0, p2 - p0)
+        norm = np.linalg.norm(n)
+        if norm < 1e-10:
+            continue
+        n /= norm
+        d = -np.dot(n, p0)
+        inliers = np.abs(X @ n + d) <= threshold
+        if inliers.sum() > best.sum():
+            best = inliers
+    if best.sum() < max(50, int(len(X) * 0.08)):
+        return {"status": "unreliable", "reason": "no_dominant_floor_plane",
+                "candidate_points": int(len(X)), "best_inliers": int(best.sum()),
+                "threshold_vggt_units": threshold}
+    P = X[best]
+    center = P.mean(axis=0)
+    _, _, vt = np.linalg.svd(P - center, full_matrices=False)
+    z_up = vt[-1] / np.linalg.norm(vt[-1])
+    cams = np.stack([T[:3, 3] for T in camera_to_world_mats])
+    if np.dot(z_up, cams.mean(axis=0) - center) < 0:
+        z_up = -z_up
+    # X is the first camera's right axis projected onto the floor plane.
+    x_axis = camera_to_world_mats[0][:3, 0]
+    x_axis = x_axis - np.dot(x_axis, z_up) * z_up
+    if np.linalg.norm(x_axis) < 1e-8:
+        x_axis = np.array([1.0, 0.0, 0.0]) - z_up * z_up[0]
+    x_axis /= np.linalg.norm(x_axis)
+    y_axis = np.cross(z_up, x_axis)
+    y_axis /= np.linalg.norm(y_axis)
+    x_axis = np.cross(y_axis, z_up)
+    R_world_to_room = np.stack([x_axis, y_axis, z_up], axis=1)
+    distances = (X @ z_up + (-np.dot(z_up, center)))
+    residuals = np.abs(distances[best])
+    return {"status": "candidate_floor_aligned", "origin_world_vggt": center.tolist(),
+            "R_world_to_room": R_world_to_room.tolist(), "z_up_world": z_up.tolist(),
+            "candidate_points": int(len(X)), "inlier_points": int(best.sum()),
+            "inlier_fraction": float(best.mean()), "threshold_vggt_units": threshold,
+            "plane_residual_median_vggt_units": float(np.median(residuals)),
+            "plane_residual_p95_vggt_units": float(np.percentile(residuals, 95)),
+            "coordinate_convention": "X/Y horizontal, Z up; origin on candidate floor plane",
+            "used_ground_truth": False}
+
+
+def transform_points_world_to_room(points: np.ndarray, origin: np.ndarray,
+                                   R_world_to_room: np.ndarray) -> np.ndarray:
+    return (np.asarray(points, dtype=np.float64) - np.asarray(origin)) @ np.asarray(R_world_to_room)
+
+
+def transform_pose_world_to_room(c2w_world: np.ndarray, origin: np.ndarray,
+                                 R_world_to_room: np.ndarray) -> np.ndarray:
+    T = np.asarray(c2w_world, dtype=np.float64).copy()
+    R = np.asarray(R_world_to_room, dtype=np.float64)
+    T[:3, :3] = R.T @ T[:3, :3]
+    T[:3, 3] = (T[:3, 3] - origin) @ R
+    return T
+
+
+def robust_obb(points_room: np.ndarray) -> dict:
+    """Observed-surface horizontal PCA box; Z remains vertical and is never sorted."""
+    p = np.asarray(points_room, dtype=np.float64)
+    p = p[np.isfinite(p).all(axis=1)]
+    if len(p) < 30:
+        return {"status": "insufficient_observed_surface", "n_points": int(len(p)),
+                "center": None, "yaw_rad": None, "L": None, "W": None, "H": None}
+    center_xy = np.median(p[:, :2], axis=0)
+    cov = np.cov((p[:, :2] - center_xy).T)
+    vals, vecs = np.linalg.eigh(cov)
+    order = np.argsort(vals)[::-1]
+    major, minor = vecs[:, order[0]], vecs[:, order[1]]
+    proj_l = (p[:, :2] - center_xy) @ major
+    proj_w = (p[:, :2] - center_xy) @ minor
+    z = p[:, 2]
+    ql, qw, qz = np.percentile(proj_l, [2, 98]), np.percentile(proj_w, [2, 98]), np.percentile(z, [2, 98])
+    cxy = center_xy + major * np.mean(ql) + minor * np.mean(qw)
+    cz = float(np.mean(qz))
+    ratio = float(max(vals[order[0]], 1e-12) / max(vals[order[1]], 1e-12))
+    return {"status": "observed_surface_obb", "n_points": int(len(p)),
+            "center": [float(cxy[0]), float(cxy[1]), cz],
+            "yaw_rad": float(np.arctan2(major[1], major[0])) if ratio >= 1.12 else None,
+            "L": float(ql[1] - ql[0]), "W": float(qw[1] - qw[0]),
+            "H": float(qz[1] - qz[0]),
+            "local_axes_room": {"L": major.tolist(), "W": minor.tolist(), "H": [0.0, 0.0, 1.0]},
+            "pca_eigenvalue_ratio_LW": ratio,
+            "extent_quantiles": [0.02, 0.98],
+            "dimensions_semantics": "visible fused surface extent; not full-object GT"}
+
+
+def obb_corners(obb: dict) -> np.ndarray:
+    if obb.get("center") is None or any(obb.get(k) is None for k in ("L", "W", "H")):
+        return np.empty((0, 3), dtype=np.float64)
+    c = np.array(obb["center"], dtype=np.float64)
+    axis_l = np.array(obb["local_axes_room"]["L"], dtype=np.float64)
+    axis_w = np.array(obb["local_axes_room"]["W"], dtype=np.float64)
+    axis_h = np.array([0.0, 0.0, 1.0])
+    corners = []
+    for z in (-0.5, 0.5):
+        for y in (-0.5, 0.5):
+            for x in (-0.5, 0.5):
+                corners.append(c + x * obb["L"] * axis_l + y * obb["W"] * axis_w + z * obb["H"] * axis_h)
+    return np.asarray(corners)
+

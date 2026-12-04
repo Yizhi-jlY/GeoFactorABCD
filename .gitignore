@@ -1,24 +1,15 @@
+# Local inputs, model weights, run artifacts, and evaluator data
+inputs/
+results/
+weights/
+checkpoints/
+FINAL_PREDICTIONS_FROZEN*
+predictions*.json
+*.npz
+*.ply
+*.glb
+*.mp4
+*.zip
+config/metric_scale_v25/run_configs/
 __pycache__/
 *.py[cod]
-*.egg-info/
-.venv/
-venv/
-build/
-dist/
-.cache/
-.pytest_cache/
-.ipynb_checkpoints/
-results/**/overlay_*/
-results/**/*.png
-!results/**/frame.png
-# Only ignore top-level dataset/weight folders; geofactor/data/*.py is SOURCE CODE.
-/data/
-/datasets/
-/models/
-*.log
-.DS_Store
-.idea/
-.vscode/
-
-# GitHub Actions needs a token with workflow scope; enable manually
-.github/

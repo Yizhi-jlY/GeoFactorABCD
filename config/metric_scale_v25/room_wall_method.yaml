@@ -1,0 +1,18 @@
+# V2.2 room-wall scale-method parameters, copied without tuning.
+method_source_version: "OfficeBlind_V2.2"
+seed: 42
+bootstrap: 500
+room_wall:
+  distance_threshold_relative: 0.018
+  max_tilt_deg: 16
+  angular_pair_tolerance_deg: 12
+  min_support_ratio: 0.025
+  min_wall_shared_span: 0.45
+  min_floor_span: 0.70
+  min_boundary_witness: 0.08
+  anchor_log_disagreement: 0.18
+object_dimension_gate:
+  minimum_axis_confidence: 0.50
+  minimum_observed_views: 2
+  exclude_wall_plane_thickness_axis: true
+  uncertainty_scale_interval: "V2.2 geometry sensitivity interval; not empirical GT coverage"

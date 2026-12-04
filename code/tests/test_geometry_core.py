@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+CODE = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(CODE))
+from geometry_core import (camera_to_world, estimate_floor_frame, estimate_global_scale,
+                           intrinsics_network_to_original, pad_transform, project,
+                           reprojection_audit, robust_obb, transform_points_world_to_room,
+                           world_to_camera)
+from merge_vggt_chunks import fit_similarity_ransac
+from build_scene_geometry import _fundamental_from_poses
+
+
+class GeometryCoreTests(unittest.TestCase):
+    def test_pad_transform_keeps_portrait_content_and_maps_intrinsics(self):
+        tr = pad_transform(720, 1280)
+        self.assertEqual((tr.resized_width, tr.resized_height), (294, 518))
+        self.assertEqual(tr.pad_left, 112)
+        self.assertEqual(tr.pad_top, 0)
+        Knet = np.array([[420.0, 0, 259.0], [0, 420.0, 259.0], [0, 0, 1.0]])
+        Korig = intrinsics_network_to_original(Knet, tr)
+        self.assertGreater(Korig[0, 0], 900.0)
+        self.assertAlmostEqual(Korig[1, 2], 1280 / 2, delta=5.0)
+
+    def test_world_to_camera_and_inverse(self):
+        ext = np.array([[1, 0, 0, -1], [0, 1, 0, 2], [0, 0, 1, -3]], dtype=float)
+        c2w = camera_to_world(ext)
+        self.assertTrue(np.allclose(c2w[:3, 3], [1, -2, 3]))
+        point = np.array([[1.0, 2.0, 5.0]])
+        self.assertTrue(np.allclose(world_to_camera(point, ext), [[0, 4, 2]]))
+
+    def test_pose_fundamental_accepts_json_matrix_lists(self):
+        e1=[[1,0,0,0],[0,1,0,0],[0,0,1,0]]
+        e2=[[1,0,0,-.2],[0,1,0,0],[0,0,1,0]]
+        K=[[420,0,259],[0,420,259],[0,0,1]]
+        F=_fundamental_from_poses(e1,e2,K,K)
+        self.assertEqual(F.shape,(3,3))
+        self.assertTrue(np.isfinite(F).all())
+        self.assertGreater(np.linalg.norm(F),0)
+
+    def test_vggt_self_reprojection_audit(self):
+        h, w = 32, 40
+        K = np.array([[25.0, 0, 20.0], [0, 25.0, 16.0], [0, 0, 1.0]])
+        yy, xx = np.mgrid[:h, :w]
+        points = np.stack([(xx - 20) / 25.0, (yy - 16) / 25.0, np.ones_like(xx)], axis=-1)
+        ext = np.concatenate([np.eye(3), np.zeros((3, 1))], axis=1)
+        audit = reprojection_audit(points, ext, K, stride=4)
+        self.assertLess(audit["median_px"], 1e-5)
+
+    def test_robust_joint_scale_resists_pixel_outliers(self):
+        rng = np.random.default_rng(7)
+        true_scale = 1.72
+        vggt, uni, conf = [], [], []
+        for _ in range(6):
+            d = rng.uniform(0.8, 5.0, size=(48, 48)).astype(np.float32)
+            u = (true_scale * d * (1 + rng.normal(0, 0.01, size=d.shape))).astype(np.float32)
+            c = np.ones_like(d, dtype=np.float32)
+            bad = rng.random(d.shape) < 0.08
+            u[bad] *= 4.5
+            vggt.append(d); uni.append(u); conf.append(c)
+        result = estimate_global_scale(vggt, uni, conf, seed=3, max_samples_per_view=1500)
+        self.assertAlmostEqual(result["scale"], true_scale, delta=0.06)
+        self.assertEqual(result["n_views"], 6)
+        self.assertFalse(result["used_ground_truth"])
+        self.assertIn("Huber", result["objective"])
+
+    def test_floor_normal_orients_toward_cameras(self):
+        yy, xx = np.mgrid[:64, :64]
+        p = np.stack([xx / 64.0, yy / 64.0, np.zeros_like(xx)], axis=-1).astype(float)
+        conf = np.ones((64, 64), dtype=float)
+        tr = pad_transform(64, 64, target=64, multiple=1)
+        c2w = np.eye(4); c2w[:3, 3] = [0.5, 0.5, 2.0]
+        result = estimate_floor_frame([p], [conf], [tr], [c2w], iterations=100)
+        self.assertEqual(result["status"], "candidate_floor_aligned")
+        self.assertGreater(result["z_up_world"][2], 0.9)
+
+    def test_obb_keeps_height_on_vertical_axis(self):
+        x = np.linspace(-1.5, 1.5, 11)
+        y = np.linspace(-0.5, 0.5, 7)
+        z = np.linspace(0.0, 0.5, 4)
+        p = np.array(np.meshgrid(x, y, z)).reshape(3, -1).T
+        result = robust_obb(p)
+        self.assertAlmostEqual(result["L"], 2.94, delta=0.08)
+        self.assertAlmostEqual(result["W"], 0.98, delta=0.08)
+        self.assertAlmostEqual(result["H"], 0.49, delta=0.08)
+        self.assertEqual(result["local_axes_room"]["H"], [0.0, 0.0, 1.0])
+
+    def test_chunk_similarity_alignment_rejects_outliers(self):
+        rng = np.random.default_rng(12)
+        src = rng.normal(size=(500, 3))
+        q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        if np.linalg.det(q) < 0:
+            q[:, 0] *= -1
+        scale = 2.3; trans = np.array([0.5, -2.0, 1.2])
+        dst = scale * (src @ q.T) + trans
+        dst[:60] += rng.normal(0, 10, size=(60, 3))
+        fit = fit_similarity_ransac(src, dst, seed=22, iterations=250)
+        self.assertAlmostEqual(fit["scale"], scale, delta=0.03)
+        self.assertGreater(fit["inlier_ratio"], 0.85)
+        self.assertLess(fit["median_residual_target_units"], 1e-5)
+
+
+if __name__ == "__main__":
+    unittest.main()
