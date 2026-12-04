@@ -1,5 +1,7 @@
 {
   "schema_version": "1.0",
+  "floorplan_image_path": null,
+  "minimum_anchor_confidence": 0.75,
   "room_anchor_candidates": [],
   "room_geometry_axes": {
     "long_axis": "replace_with_room_axis",
@@ -9,6 +11,7 @@
     "long_axis": null,
     "short_axis": null
   },
+  "public_prior_categories": {},
   "objects": [
     {
       "physical_object_id": "replace_with_unique_object_id",
@@ -26,7 +29,8 @@
     }
   ],
   "constraints": {
-    "qwen_must_not_output_numeric_scale": true,
+    "qwen_may_read_only_explicit_room_dimensions_from_the_floorplan": true,
+    "qwen_must_not_output_numeric_vggt_scale_or_furniture_dimensions": true,
     "one_physical_object_id_counts_once": true,
     "horizontal_LW_may_swap_height_is_fixed": true,
     "numeric_scale_solver": "deterministic geometry/statistics module"

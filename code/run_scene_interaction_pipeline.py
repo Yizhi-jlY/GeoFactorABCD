@@ -46,6 +46,8 @@ def main()->int:
     ap.add_argument("--scale-evidence-request",type=Path,default=None,
                     help="optional Qwen scale-evidence selection request; numeric scale remains solver-computed")
     ap.add_argument("--scale-evidence-out",type=Path,default=None)
+    ap.add_argument("--floorplan-image",type=Path,default=None,
+                    help="optional floorplan image for direct Qwen-VL dimension/axis reading")
     ap.add_argument("--run-object-recall",action="store_true",
                     help="send high-confidence missed 2D proposals through SAM3 and cached VGGT association")
     ap.add_argument("--recall-assets-root",type=Path,default=None,
@@ -60,6 +62,11 @@ def main()->int:
                     help="after physics, apply a room-anchor route or Qwen-selected public furniture priors")
     ap.add_argument("--metric-room-anchor-config",type=Path,default=None)
     ap.add_argument("--metric-room-scale-route",type=Path,default=None)
+    ap.add_argument("--metric-v21-root",type=Path,default=None,
+                    help="frozen V2.1 geometry root; defaults to --run-root for a fresh plan-anchor solve")
+    ap.add_argument("--metric-room-wall-config",type=Path,default=None)
+    ap.add_argument("--metric-room-length-config",type=Path,default=None)
+    ap.add_argument("--metric-v22-source",type=Path,default=None)
     ap.add_argument("--metric-furniture-priors",type=Path,default=None)
     ap.add_argument("--metric-bootstrap",type=int,default=1000)
     args=ap.parse_args()
@@ -71,13 +78,36 @@ def main()->int:
         raise ValueError("--run-object-recall requires --run-qwen to produce a frozen Qwen detection audit")
     if args.scale_evidence_request is not None and not args.run_qwen:
         raise ValueError("--scale-evidence-request requires --run-qwen")
-    if args.run_metric_scale and args.metric_room_anchor_config is None and args.metric_furniture_priors is None:
-        raise ValueError("--run-metric-scale requires a room-anchor config or public furniture priors")
+    if args.floorplan_image is not None and not args.run_qwen:
+        raise ValueError("--floorplan-image requires --run-qwen")
+    if args.run_metric_scale and args.metric_furniture_priors is not None and not args.run_qwen and args.scale_evidence_request is None:
+        raise ValueError("furniture-prior scale selection requires Qwen evidence selection")
+    if args.run_metric_scale and args.metric_room_anchor_config is None and args.metric_furniture_priors is None and args.scale_evidence_request is None and args.scale_evidence_out is None and args.floorplan_image is None:
+        raise ValueError("--run-metric-scale requires room anchors, Qwen evidence, or public furniture priors")
     out.mkdir(parents=True,exist_ok=False)
     relation_dir=out/"relation_evidence"
     relation_summary=generate_relations(run_root,args.relation_config,project_root,relation_dir)
     request=relation_dir/"scene_relation_reasoner_request.json"
     relation_response=relation_dir/"qwen_scene_relations.json"
+    scale_request=args.scale_evidence_request.resolve() if args.scale_evidence_request is not None else None
+    scale_request_build_status="not_requested"
+    if scale_request is None and args.run_metric_scale and args.run_qwen and (
+            args.floorplan_image is not None or args.metric_furniture_priors is not None):
+        scale_request=relation_dir/"scale_evidence_request_v3.json"
+        builder=CODE/"v3_rl"/"build_scale_evidence_request.py"
+        build_command=[sys.executable,str(builder),
+            "--predictions",str(relation_dir/"predictions_v2_5_interaction_candidate.json"),
+            "--out",str(scale_request)]
+        if args.metric_furniture_priors is not None:
+            build_command.extend(["--furniture-priors",str(args.metric_furniture_priors.resolve())])
+        if args.metric_room_anchor_config is not None:
+            build_command.extend(["--room-anchor-config",str(args.metric_room_anchor_config.resolve())])
+        if args.floorplan_image is not None:
+            build_command.extend(["--floorplan-image",str(args.floorplan_image.resolve())])
+        build_log=relation_dir/"scale_evidence_request_builder.log"
+        build_exit=_run(build_command,build_log)
+        scale_request_build_status="done" if build_exit==0 else f"failed_exit_{build_exit}"
+        if build_exit!=0:raise RuntimeError(f"V3 scale-evidence request builder failed; see {build_log}")
     scale_evidence_out=(args.scale_evidence_out.resolve() if args.scale_evidence_out is not None
                         else relation_dir/"qwen_scale_evidence.json")
     qwen_status="not_run"
@@ -93,8 +123,8 @@ def main()->int:
             "--limit",str(args.qwen_limit)]
         if args.qwen_model is not None:command.extend(["--model",str(args.qwen_model)])
         if args.qwen_adapter is not None:command.extend(["--adapter",str(args.qwen_adapter)])
-        if args.scale_evidence_request is not None:
-            command.extend(["--scale-evidence-request",str(args.scale_evidence_request.resolve()),
+        if scale_request is not None:
+            command.extend(["--scale-evidence-request",str(scale_request),
                             "--scale-evidence-out",str(scale_evidence_out)])
         code=_run(command,qwen_log)
         qwen_status="done" if code==0 else f"failed_exit_{code}"
@@ -120,26 +150,9 @@ def main()->int:
     physics_exit=_run(command,physics_log)
     metric_scale_status="not_run";metric_scale_exit=None;metric_scale_dir=None;metric_scale_log=None
     metric_evidence=args.scale_evidence_out.resolve() if args.scale_evidence_out is not None else scale_evidence_out
-    if args.run_metric_scale and physics_exit==0:
-        metric_scale_dir=out/"metric_scale_candidate"
-        metric_scale_log=out/"metric_scale.log"
-        metric_command=[sys.executable,str(CODE/"v3_rl"/"run_metric_scale.py"),
-            "--predictions",str(physics_dir/"predictions_v2_5_physics_candidate.json"),
-            "--out",str(metric_scale_dir),"--bootstrap",str(args.metric_bootstrap)]
-        if args.metric_room_anchor_config is not None:
-            metric_command.extend(["--room-anchor-config",str(args.metric_room_anchor_config.resolve())])
-        if args.metric_room_scale_route is not None:
-            metric_command.extend(["--room-scale-route",str(args.metric_room_scale_route.resolve())])
-        if args.metric_furniture_priors is not None:
-            metric_command.extend(["--furniture-priors",str(args.metric_furniture_priors.resolve())])
-        if metric_evidence.is_file():
-            metric_command.extend(["--qwen-scale-evidence",str(metric_evidence)])
-        metric_scale_exit=_run(metric_command,metric_scale_log)
-        metric_scale_status="done" if metric_scale_exit==0 else f"failed_exit_{metric_scale_exit}"
-    elif args.run_metric_scale:
-        metric_scale_status="skipped_physics_failed"
     object_recall_status="not_run"
     object_recall_dir=None
+    recall_exit=None
     if args.run_object_recall and qwen_status=="done":
         missed_count=len(json.loads(relation_response.read_text(encoding="utf-8")).get("missed_instance_candidates",[]))
         if missed_count==0:
@@ -175,15 +188,48 @@ def main()->int:
             recall_log=out/"object_recall_worker.log"
             recall_exit=_run(recall_command,recall_log)
             object_recall_status="done" if recall_exit==0 else f"failed_exit_{recall_exit}"
-    overall_ok=physics_exit==0 and (metric_scale_exit in (None,0))
-    summary={"status":"DONE" if overall_ok else "PHYSICS_OR_METRIC_SCALE_FAILED",
+    metric_predictions=(object_recall_dir/"predictions_v2_5_object_recall_candidate.json"
+        if object_recall_status=="done" and object_recall_dir is not None
+        else physics_dir/"predictions_v2_5_physics_candidate.json")
+    if args.run_metric_scale and physics_exit==0 and object_recall_status not in {"failed_exit"} and not object_recall_status.startswith("failed_exit_"):
+        metric_scale_dir=out/"metric_scale_candidate"
+        metric_scale_log=out/"metric_scale.log"
+        metric_command=[sys.executable,str(CODE/"v3_rl"/"run_metric_scale.py"),
+            "--predictions",str(metric_predictions),"--out",str(metric_scale_dir),
+            "--bootstrap",str(args.metric_bootstrap)]
+        if args.metric_room_anchor_config is not None:
+            metric_command.extend(["--room-anchor-config",str(args.metric_room_anchor_config.resolve())])
+        if args.metric_room_scale_route is not None:
+            metric_command.extend(["--room-scale-route",str(args.metric_room_scale_route.resolve())])
+        v21_root=args.metric_v21_root.resolve() if args.metric_v21_root is not None else run_root
+        metric_command.extend(["--v21-root",str(v21_root)])
+        if args.metric_room_wall_config is not None:
+            metric_command.extend(["--room-wall-config",str(args.metric_room_wall_config.resolve())])
+        if args.metric_room_length_config is not None:
+            metric_command.extend(["--room-length-config",str(args.metric_room_length_config.resolve())])
+        if args.metric_v22_source is not None:
+            metric_command.extend(["--v22-source",str(args.metric_v22_source.resolve())])
+        if args.metric_furniture_priors is not None:
+            metric_command.extend(["--furniture-priors",str(args.metric_furniture_priors.resolve())])
+        if metric_evidence.is_file():
+            metric_command.extend(["--qwen-scale-evidence",str(metric_evidence)])
+        metric_scale_exit=_run(metric_command,metric_scale_log)
+        metric_scale_status="done" if metric_scale_exit==0 else f"failed_exit_{metric_scale_exit}"
+    elif args.run_metric_scale:
+        metric_scale_status="skipped_upstream_candidate_failed"
+    recall_ok=(recall_exit in (None,0))
+    overall_ok=physics_exit==0 and recall_ok and (metric_scale_exit in (None,0))
+    summary={"status":"DONE" if overall_ok else "RELATION_RECALL_OR_METRIC_SCALE_FAILED",
         "run_root":str(run_root),"output_dir":str(out),"relation_candidate_summary":relation_summary,
         "qwen_status":qwen_status,"qwen_response":str(relation_response) if qwen_status=="done" else None,
         "qwen_log":str(qwen_log) if args.run_qwen else None,"physics_exit_code":physics_exit,
-        "scale_evidence_out":str(metric_evidence) if args.scale_evidence_request is not None or args.scale_evidence_out is not None else None,
+        "scale_evidence_request":str(scale_request) if scale_request is not None else None,
+        "scale_evidence_request_build_status":scale_request_build_status,
+        "scale_evidence_out":str(metric_evidence) if scale_request is not None or args.scale_evidence_out is not None else None,
         "metric_scale_status":metric_scale_status,"metric_scale_exit_code":metric_scale_exit,
         "metric_scale_dir":str(metric_scale_dir) if metric_scale_dir else None,
         "metric_scale_log":str(metric_scale_log) if metric_scale_log else None,
+        "metric_scale_input_predictions":str(metric_predictions) if args.run_metric_scale and physics_exit==0 else None,
         "object_recall_status":object_recall_status,"object_recall_dir":str(object_recall_dir) if object_recall_dir else None,
         "physics_log":str(physics_log),"ground_truth_used":False,
         "source_sha256":{"relation_config":_sha256(args.relation_config),
@@ -192,7 +238,9 @@ def main()->int:
     summary_path=out/"scene_interaction_pipeline_summary.json"
     summary_path.write_text(json.dumps(summary,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,ensure_ascii=False,indent=2))
-    return physics_exit if physics_exit else (metric_scale_exit or 0)
+    if physics_exit:return physics_exit
+    if recall_exit not in (None,0):return recall_exit
+    return metric_scale_exit or 0
 
 
 if __name__=="__main__":raise SystemExit(main())

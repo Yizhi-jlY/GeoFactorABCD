@@ -1,5 +1,5 @@
 version: GeoFactor OfficeBlind V3
-status: PUBLIC_TRAIN_PILOT_RUNNING
+status: PILOT_INCOMPLETE_FLOORPLAN_VISION_SMOKE_PASSED
 parent_version: OfficeBlind_V2.5
 base_model:
   model_id: Qwen/Qwen3-VL-4B-Instruct
@@ -20,7 +20,7 @@ rl:
   trainer: custom_clipped_group_relative_policy_gradient_sequence_mean_logprob
   num_generations: 4
   reward_contract: config/v3_scene_relation_reward_template.yaml
-  status: P0_GATE_PASSED_PILOT_RUNNING
+  status: P0_GATE_PASSED_PILOT_REWARD_DIVERSITY_GATE_FAILED
 metric_scale_modes:
   allowed:
     - room_anchor_from_explicit_floorplan_or_user_length_or_width_or_both

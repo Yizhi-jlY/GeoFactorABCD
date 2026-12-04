@@ -1,11 +1,8 @@
 {
-  "schema_version": "1.2",
+  "schema_version": "1.4",
   "task_id": "V3_lora_grpo_feasibility_20261204",
-  "status": "PUBLIC_TRAIN_PILOT_RUNNING",
+  "status": "MODULES_IMPLEMENTED_TESTED_RL_PILOT_NOT_PROMOTED",
   "created_date_local": "2026-12-05",
-  "p0_v1": "failed_before_generation_missing_cli_defaults_no_gradient",
-  "p0_v2": "incomplete_one_zero_variance_failure",
-  "p0_v3": "incomplete_furniture_target_support_id_inconsistency",
   "p0_v4": {
     "status": "V3_GRPO_P0_COMPLETE",
     "steps": 3,
@@ -14,43 +11,68 @@
     "peak_vram_gib": 12.493,
     "rank": 8,
     "trainable_parameters": 5898240,
-    "accuracy_claim": false,
-    "manifest_sha256": "abba2c40c4c117555b466029ed43c5fd0e4a7a1833d4c1e83d654cdc3576a32c"
-  },
-  "pilot": {
-    "status": "launched",
-    "run_type": "30_step_public_train_only_pilot",
-    "tmux_session": "officeblind-v3-qwen3vl-pilot-20261205",
-    "run_dir": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/pilot_grpo_v1",
-    "log": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/pilot_grpo_v1.log",
-    "manifest_read": false,
+    "manifest_sha256": "abba2c40c4c117555b466029ed43c5fd0e4a7a1833d4c1e83d654cdc3576a32c",
     "accuracy_claim": false
   },
+  "pilot": {
+    "status": "V3_GRPO_P0_INCOMPLETE_REWARD_OR_GRADIENT_GATE",
+    "steps": 30,
+    "successful_gradient_steps": 4,
+    "saturated_correct_steps": 10,
+    "zero_variance_steps": 26,
+    "adapter_promoted": false,
+    "manifest_sha256": "310a55d91877392c7217cb73de62c00486061534da6786c73cb2a273f84ec869",
+    "office235_or_sealed_evaluator_used": false
+  },
+  "direct_floorplan_vision_smoke": {
+    "status": "PASS",
+    "checkpoint": "Qwen3-VL-4B-Instruct base, revision ebb281ec70b05090aa6165b016eac8ec08e71b17",
+    "long_axis_m": 4.8,
+    "short_axis_m": 3.0,
+    "output_sha256": "df714db6574164a60b3ae1c75f591a5354d769a7d2c53776b7b35749b4512c1c",
+    "worker_path_tested": true,
+    "adapter_used": false,
+    "input": "programmatically generated synthetic plan"
+  },
+  "automated_tests": {
+    "status": "PASS",
+    "count": 12,
+    "runner": "LF2 geofactor venv / unittest discovery",
+    "coverage": [
+      "Qwen plan candidate normalization",
+      "area-only/uncertain abstention",
+      "room length/width/both inputs",
+      "automatic plan-anchor config fill and room-solver dispatch",
+      "single shared scale across per-object dimensions",
+      "public prior/object-ID dedup",
+      "reliability weighted fusion",
+      "conflict abstention",
+      "partial extent weighting",
+      "frozen output hashes"
+    ],
+    "office_data_used": false,
+    "sealed_evaluator_used": false
+  },
   "user_authorized_qwen3_vl_rl": true,
-  "ground_truth_or_sealed_evaluator_read": false,
   "v2_5_base_modified": false,
+  "ground_truth_or_sealed_evaluator_read": false,
   "model": {
     "path": "/home/jlyao/local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17",
     "revision": "ebb281ec70b05090aa6165b016eac8ec08e71b17",
-    "verified_revision_file_sha256": "ec82977d4a9a7df45db593aaff09f4b5256f85541c18d01224fc607b08dbff03"
-  },
-  "runtime": {
     "torch": "2.15.0+cu132",
     "transformers": "5.24.1",
     "peft": "0.22.0",
-    "trl": "not_installed_custom_group_relative_trainer"
+    "trl": "not_installed_custom_group_relative"
   },
   "data": {
-    "dataset": "public ARKit10",
-    "source_split": "train_only",
+    "source": "public ARKit10 train split only",
     "scenes": 5,
     "rgb_views": 30,
     "relation_rows": 25,
-    "furniture_prior_scale_rows": 5,
     "furniture_prior_targets": 4,
     "relative_only_abstentions": 1,
     "synthetic_room_anchor_rows": 5,
-    "anchor_modes": [
+    "room_anchor_modes": [
       "length_only",
       "width_only",
       "both"
@@ -61,33 +83,35 @@
     "train_manifest_sha256": "a59ac4992bd7a435849b0b2cb805638be31afae612d994dad77425715ad89ba3",
     "train_jsonl_sha256": "c6e687ca1efeb107d8134190616d5ae383c153f9b428df14f891357aa64d7ffb"
   },
-  "launch_gpu_snapshot": {
-    "index": 1,
-    "free_mib": 33223,
-    "total_mib": 49140,
-    "minimum_free_mib": 32768,
-    "preemption": "none"
+  "integration": {
+    "qwen_reads_raw_floorplan_image": true,
+    "qwen_classifies_unique_furniture_evidence": true,
+    "room_solver": "V2.1 room-wall route for length/width/both",
+    "fallback": "robust public furniture prior scale",
+    "fusion": "CI/reliability weighted; room-vs-prior conflict returns no scale",
+    "dimension_completion": "existing support relation completion precedes metric scale application"
   },
-  "remote_run_script_hashes": {
-    "build_public_relation_sft.py": "2cab94f9570818ef6c7fe4842aa710887324111918beaa94bc88f73f7296cdaa",
-    "train_v3_relation_grpo.py": "a527691ae28b62439184c7cc86a9cb4000f53cdcebe07b7e2fe262e48521bcbd"
-  },
+  "remote_run_root": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205",
   "files": [
     {
       "path": "REVIEW/V3_lora_grpo_feasibility_20261204/INDEX.md",
-      "sha256": "0065f64afe0508a69d6d7e620c904fa2b206750ac6724b489d397906bb662301"
+      "sha256": "383663cfd016f3fafece3474b4afcbac88a00751ddc8ac3df010af630de0fced"
     },
     {
       "path": "REVIEW/V3_lora_grpo_feasibility_20261204/V3_lora_grpo_feasibility_20261204.md",
-      "sha256": "95daad3a93b8e575f1e445f0f9a009e7e74149de30b0d5b3c216047ae64ce821"
+      "sha256": "3d48edb0955b8f93ecb9e4217d6f014fe9a1bd2f17f41804cf9459033a51824e"
+    },
+    {
+      "path": "REVIEW/V3_lora_grpo_feasibility_20261204/V3_validation_results_20261205.md",
+      "sha256": "6093a4691b26c8e88be4fc7cbbd80acf5e8af563212371aed98a4a1a9f22ae2d"
     },
     {
       "path": "docs/V3_LORA_GRPO_PROTOCOL.md",
-      "sha256": "1338a426bb56b4a84abbcb134c8f7d7ea37640a1ecfbebd57b1d696c8ddd39db"
+      "sha256": "748381397d876a8016596d489649a57c45361afd6bfcb17e92f8e9d8ac02a565"
     },
     {
       "path": "config/v3_rl_experiment_template.yaml",
-      "sha256": "3147cbc73310e3a7f53c5674df7e115644aa5a018a785794d1c9b69c133351a9"
+      "sha256": "985012f7c20fbd479fedc376ad59b873349e52c3cbd608fe35d27574e722ebd8"
     },
     {
       "path": "config/v3_scene_relation_reward_template.yaml",
@@ -95,7 +119,7 @@
     },
     {
       "path": "config/v3_scale_evidence_request_template.json",
-      "sha256": "e588ab7d5df01eb008aaf61de2e53ef2dbb942639a353716e8fca0454f96dba3"
+      "sha256": "755fe8640ee49b063935dd50df03061578dd826f3a6d83a6758a5555f3bdb9b5"
     },
     {
       "path": "code/v3_rl/__init__.py",
@@ -106,6 +130,10 @@
       "sha256": "2cab94f9570818ef6c7fe4842aa710887324111918beaa94bc88f73f7296cdaa"
     },
     {
+      "path": "code/v3_rl/build_scale_evidence_request.py",
+      "sha256": "a2b454f056cb5b0a6403098d6a80eb36005689e1a181ad84d7eca8ebd0622c38"
+    },
+    {
       "path": "code/v3_rl/train_v3_relation_grpo.py",
       "sha256": "a527691ae28b62439184c7cc86a9cb4000f53cdcebe07b7e2fe262e48521bcbd"
     },
@@ -114,16 +142,32 @@
       "sha256": "f4f8dc16a73715a27fbe52a8ca544d55aa63d621f65120661945ee4a79cb7d44"
     },
     {
+      "path": "code/v3_rl/floorplan_evidence.py",
+      "sha256": "0bec9c622be6de8c00f7d0b237b21d9f754721fc2f2c9ce565a05dda58a2fce2"
+    },
+    {
+      "path": "code/v3_rl/metric_fusion.py",
+      "sha256": "625acb0dac9dc7ee59e506d7385fec953a652ac5976b618a41ed29daf18cbfae"
+    },
+    {
       "path": "code/v3_rl/run_metric_scale.py",
-      "sha256": "22ad4fe595a69812200e6aac3ed778bd956209d39dc4a6efc63041089caff48c"
+      "sha256": "dc2d315b1057e33fa2857271c5ca131bd23115532723915b8ee7e0263180dd99"
     },
     {
       "path": "code/model_workers/scene_relation_qwen_worker.py",
-      "sha256": "f434b25050beabcefb1a0a07b7892569080beccd6e53e2ffbc18a063f593f30d"
+      "sha256": "967d6736cff462951b9fb2328354031116f70440284cdff1b11f2b568d52823d"
     },
     {
       "path": "code/run_scene_interaction_pipeline.py",
-      "sha256": "e97a270904ab5f4a55f475d2a82b4574c00a71266832c6449beb05950b6dc7fc"
+      "sha256": "845049843e990a7d9e729238be930ebc76c10a1dc728d009ca5dedc0db0a1039"
+    },
+    {
+      "path": "tests/test_v3_metric_scale.py",
+      "sha256": "81993695a26c169bce5e674d424dc30d51eee4a65812c666f2e8b01c234788c2"
+    },
+    {
+      "path": "tests/manual_qwen_floorplan_vision_smoke.py",
+      "sha256": "615e819ab9b1fa06c73f4ac8676e1505aa6a43f6237caf0fd97055eaabd67cd1"
     }
   ]
 }

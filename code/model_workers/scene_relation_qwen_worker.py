@@ -21,7 +21,9 @@ from pathlib import Path
 PROJECT = Path.home() / "Desktop/GeoFactorABCD"
 MODEL = Path.home() / "local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17"
 sys.path.insert(0, str(PROJECT))
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from geofactor.providers.qwen import QwenVL  # noqa: E402
+from v3_rl.floorplan_evidence import normalize_room_anchor_candidates  # noqa: E402
 
 RELATIONS = {"occluded_by", "supported_by", "rests_on", "touching", "adjacent_to",
              "parallel_to", "perpendicular_to", "in_front_of", "behind",
@@ -213,8 +215,8 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
     return per_view,failures
 
 
-def _review_metric_scale(model, request: dict) -> dict:
-    """Select scale evidence; metric arithmetic stays in deterministic solvers."""
+def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,str] | None=None) -> dict:
+    """Read plan evidence and choose furniture supports; never emit the VGGT scale."""
     blocked_keys={"sealed_ground_truth_loaded","sealed_evaluator_loaded",
         "office_furniture_measurements_loaded","office_furniture_measurements_used",
         "furniture_tape_measurements_loaded","furniture_measurement_photos_loaded"}
@@ -223,77 +225,148 @@ def _review_metric_scale(model, request: dict) -> dict:
     source_text=json.dumps(request,ensure_ascii=False).lower()
     if any(token in source_text for token in ("sealed_ground_truth/","sealed_evaluator/","软尺测量表","家具真实测量")):
         raise ValueError("forbidden sealed furniture-measurement marker found in scale evidence request")
-    anchor_rows=request.get("room_anchor_candidates",[])
+
+    plan_path=None;plan_image=None;plan_sha=None
+    raw_plan_path=request.get("floorplan_image_path")
+    if raw_plan_path:
+        plan_path=Path(str(raw_plan_path)).expanduser().resolve()
+        if any(part.lower() in {"sealed","ground_truth","evaluator"} for part in plan_path.parts):
+            raise ValueError("floorplan image path contains a sealed-evaluator marker")
+        if not plan_path.is_file():raise FileNotFoundError(f"floorplan image missing: {plan_path}")
+        from PIL import Image
+        with Image.open(plan_path) as source:plan_image=source.convert("RGB")
+        plan_sha=_sha256(plan_path)
+
+    input_anchors=request.get("room_anchor_candidates",[])
+    if not isinstance(input_anchors,list):input_anchors=[]
+    anchor_response={}
+    extracted=[]
+    if plan_image is not None or input_anchors:
+        context={"pre_extracted_dimension_candidates":input_anchors,
+            "room_geometry_axes":request.get("room_geometry_axes",{}),
+            "relative_room_extents_vggt_units":request.get("relative_room_extents_vggt_units",{}),
+            "coordinate_frame":request.get("coordinate_frame"),
+            "instructions":["read only explicit linear room dimensions printed on the plan",
+                "do not infer dimensions from room area, furniture or image appearance",
+                "dimension values must include an explicit unit or match a supplied candidate",
+                "map a dimension line to long_axis or short_axis only when line evidence supports it",
+                "do not calculate metres-per-VGGT-unit or furniture dimensions"]}
+        prompt=("Inspect the ENTIRE supplied floor plan image and report ALL explicit linear room dimension labels "
+            "you can read, not only the first one. A horizontal dimension line usually maps to long_axis and a "
+            "perpendicular line to short_axis, but use the drawing evidence. For supplied candidate IDs, preserve "
+            "their exact values and return supported ID-to-axis mappings. For dimensions read from the image, "
+            "include one array item per label with anchor_id, label_text, numeric value, unit, room_axis, confidence, "
+            "and dimension_line_evidence. If two labels are visible, return both. Exact JSON schema example: "
+            "{\"room_anchor_candidates\":[{\"anchor_id\":\"A\",\"label_text\":\"4.80 m\",\"value\":4.8,"
+            "\"unit\":\"m\",\"room_axis\":\"long_axis\",\"confidence\":0.98,"
+            "\"dimension_line_evidence\":\"line along long walls\"}],\"axis_mapping\":{},\"rationale\":\"...\"}. "
+            "Do not infer from area. Do not calculate or output any VGGT scale or furniture dimensions.\n"+
+            json.dumps(context,ensure_ascii=False))
+        anchor_response=(model.ask_json(prompt,images=[plan_image]) if plan_image is not None
+                         else model.ask_json(prompt))
+        if not isinstance(anchor_response,dict):anchor_response={}
+        returned=anchor_response.get("room_anchor_candidates",anchor_response.get("anchors",[]))
+        if not isinstance(returned,list):
+            returned=[returned] if isinstance(returned,dict) else []
+        if not returned and anchor_response.get("anchor_id"):
+            returned=[anchor_response]
+        if input_anchors:
+            input_by_id={str(x.get("anchor_id")):x for x in input_anchors if isinstance(x,dict) and x.get("anchor_id")}
+            selected_ids={str(x) for x in anchor_response.get("supporting_anchor_ids",[]) if str(x) in input_by_id}
+            map_obj=anchor_response.get("axis_mapping",{})
+            if isinstance(map_obj,dict):
+                selected_ids.update(str(k) for k,v in map_obj.items() if str(k) in input_by_id and v in {"long_axis","short_axis"})
+            if not plan_image:
+                returned=[{**input_by_id[x],"room_axis":map_obj.get(x,input_by_id[x].get("room_axis",input_by_id[x].get("axis")))}
+                          for x in sorted(selected_ids)]
+            else:
+                returned.extend(input_by_id[x] for x in sorted(selected_ids)
+                                if not any(str(y.get("anchor_id"))==x for y in returned if isinstance(y,dict)))
+        extracted=normalize_room_anchor_candidates(returned,anchor_response.get("axis_mapping"),
+            float(request.get("minimum_anchor_confidence",0.75)),
+            "qwen_floorplan_vision" if plan_image else "pre_extracted_anchor")
+        if not extracted and input_anchors and not plan_image:
+            # Explicit user-provided candidates do not need a Qwen OCR confidence score.
+            extracted=normalize_room_anchor_candidates(input_anchors,
+                {str(x.get("anchor_id")):x.get("room_axis",x.get("axis")) for x in input_anchors if isinstance(x,dict)},
+                0.0,"user_config")
+
     object_rows=request.get("objects",[])
-    if anchor_rows:
-        ids={str(x.get("anchor_id")) for x in anchor_rows if x.get("anchor_id")}
-        context={"room_anchor_candidates":anchor_rows,
-                 "room_geometry_axes":request.get("room_geometry_axes",{}),
-                 "relative_room_extents_vggt_units":request.get("relative_room_extents_vggt_units",{}),
-                 "coordinate_frame":request.get("coordinate_frame")}
-        prompt=("Select the supplied explicit room-dimension anchors that correspond to the supplied room axes. "
-            "Use only listed anchor IDs and only long_axis or short_axis mappings. Do not calculate or output a "
-            "numeric metres-per-VGGT-unit scale or any furniture dimensions. Return JSON only: "
-            "{scale_source:room_anchor, supporting_anchor_ids:[...], axis_mapping:{anchor_id:long_axis|short_axis}, rationale:string}.\n"+
-            +json.dumps(context,ensure_ascii=False))
-        response=model.ask_json(prompt)
-        selected=[str(x) for x in response.get("supporting_anchor_ids",[]) if str(x) in ids]
-        mapping={str(k):str(v) for k,v in response.get("axis_mapping",{}).items()
-                 if str(k) in selected and v in {"long_axis","short_axis"}}
-        selected=[x for x in selected if x in mapping]
-        if selected:
-            result={"scale_source":"room_anchor","supporting_anchor_ids":selected,
-                    "axis_mapping":mapping,"rationale":str(response.get("rationale",""))[:500]}
-        else:
-            result={"scale_source":"relative_only","supporting_anchor_ids":[],"axis_mapping":{},
-                    "rationale":"no supplied room anchor could be mapped to a valid room axis"}
-    else:
-        id_to_obj={str(x.get("physical_object_id")):x for x in object_rows if x.get("physical_object_id")}
-        def has_usable_prior(row):
-            prior=row.get("prior_distribution")
+    if not isinstance(object_rows,list):object_rows=[]
+    visibility_by_object=visibility_by_object or {}
+    for row in object_rows:
+        if isinstance(row,dict):
+            oid=str(row.get("physical_object_id",""))
+            if oid in visibility_by_object:row["visibility_state"]=visibility_by_object[oid]
+    id_to_obj={str(x.get("physical_object_id")):x for x in object_rows
+               if isinstance(x,dict) and x.get("physical_object_id")}
+    public_prior_categories=request.get("public_prior_categories",{})
+    if not isinstance(public_prior_categories,dict):public_prior_categories={}
+    support_ids=[];category_by_object={};prior_rationale=""
+    if id_to_obj:
+        def has_usable_prior(row,category=None):
+            prior=public_prior_categories.get(str(category)) if category is not None else None
+            prior=prior or row.get("prior_distribution")
             if not isinstance(prior,dict):return False
             count=prior.get("sample_count",prior.get("sample_count_physical_objects",0))
             try:return int(count)>=2
             except (TypeError,ValueError):return False
-        context={"room_anchor_available":False,"objects":[{
+        context={"room_anchor_available":bool(extracted),"objects":[{
             "physical_object_id":oid,"category":row.get("category"),
             "visibility_state":row.get("visibility_state","unknown"),
             "relative_dimensions_vggt_units":row.get("relative_dimensions_vggt_units"),
             "prior_distribution":row.get("prior_distribution")}
             for oid,row in sorted(id_to_obj.items())],
-            "selection_rules":["one physical_object_id once","prefer fully visible objects",
-                "partial objects may be used only if enough axes are visible and are lower-weight",
-                "never use occluded or unknown objects","use only listed public-train priors",
-                "consider L/W exchange, keep H vertical",
-                "if evidence is weak, choose relative_only","never output numeric dimensions or scale"]}
-        prompt=("Choose whether public furniture priors provide enough distinct, fully visible evidence for an "
-            "approximate global metres-per-VGGT-unit scale. Select only listed physical_object_id values with "
-            "a usable prior; do not count repeated views as separate objects. Do not calculate or output numeric "
-            "dimensions or scale. Return JSON only: {scale_source:furniture_prior|relative_only, "
-            "supporting_object_ids:[...], category_by_object:{physical_object_id:category}, rationale:string}.\n"+
-            +json.dumps(context,ensure_ascii=False))
-        response=model.ask_json(prompt)
-        selected=list(dict.fromkeys(str(x) for x in response.get("supporting_object_ids",[])
-                                    if str(x) in id_to_obj))
-        selected=[oid for oid in selected if id_to_obj[oid].get("visibility_state") in {"full","partial"}
-                  and has_usable_prior(id_to_obj[oid])]
-        category_by_object={str(k):str(v) for k,v in response.get("category_by_object",{}).items()
-                            if str(k) in selected}
-        if response.get("scale_source")=="furniture_prior" and selected:
-            result={"scale_source":"furniture_prior","supporting_object_ids":selected,
-                    "category_by_object":category_by_object,
-                    "rationale":str(response.get("rationale",""))[:500]}
-        else:
-            result={"scale_source":"relative_only","supporting_object_ids":[],
-                    "category_by_object":{},"rationale":str(response.get("rationale",
-                        "insufficient valid public-prior evidence"))[:500]}
-    forbidden={"scale_m_per_vggt_unit","estimated_m_per_vggt_unit","estimated_dimensions_m",
-               "metric_dimensions","room_scale_m_per_unit"}
-    if forbidden.intersection(response):
-        raise ValueError("Qwen metric-evidence response attempted forbidden numeric geometry fields")
-    result.update({"schema_version":"1.0","model_evidence_only":True,
-                   "ground_truth_used":False,"numeric_scale_computed_by":"deterministic geometry/statistics solver"})
-    return result
+            "public_prior_categories":public_prior_categories,
+            "selection_rules":["each physical_object_id once","prefer full visibility",
+                "partial objects are lower weight and usable only when enough axes are visible",
+                "never use occluded or unknown objects","public-train priors only",
+                "map subtype only to a listed prior category","horizontal L/W may swap but H stays vertical",
+                "if evidence is weak choose relative_only","do not output numeric furniture sizes or scale"]}
+        prompt=("Select distinct furniture IDs whose visible geometry and supplied public size prior can support "
+            "an approximate scale estimate. Use full objects preferentially; partial objects only if enough axes "
+            "remain observable and they are lower-weight. Do not select occluded/unknown objects, repeat an object "
+            "ID, or invent subtype dimensions. Return JSON only: scale_source (one exact string, furniture_prior or "
+            "relative_only), supporting_object_ids, category_by_object, rationale. Do not output a numeric scale.\n"+
+            json.dumps(context,ensure_ascii=False))
+        furniture_response=model.ask_json(prompt)
+        if isinstance(furniture_response,dict):
+            forbidden={"scale_m_per_vggt_unit","estimated_m_per_vggt_unit","estimated_dimensions_m",
+                       "metric_dimensions","room_scale_m_per_unit"}
+            if forbidden.intersection(furniture_response):
+                raise ValueError("Qwen furniture evidence attempted forbidden numeric geometry fields")
+            raw_ids=furniture_response.get("supporting_object_ids",[])
+            if not isinstance(raw_ids,list):raw_ids=[]
+            proposed_categories=furniture_response.get("category_by_object",{})
+            if not isinstance(proposed_categories,dict):proposed_categories={}
+            selected=[]
+            for oid in dict.fromkeys(str(x) for x in raw_ids if str(x) in id_to_obj):
+                row=id_to_obj[oid]
+                category=str(proposed_categories.get(oid,row.get("category","other")))
+                if row.get("visibility_state") in {"full","partial"} and has_usable_prior(row,category):
+                    selected.append(oid);category_by_object[oid]=category
+            if furniture_response.get("scale_source")=="furniture_prior":support_ids=selected
+            category_by_object={k:v for k,v in category_by_object.items() if k in support_ids}
+            prior_rationale=str(furniture_response.get("rationale",""))[:500]
+    if anchor_response:
+        forbidden={"scale_m_per_vggt_unit","estimated_m_per_vggt_unit","estimated_dimensions_m",
+                   "metric_dimensions","room_scale_m_per_unit"}
+        if forbidden.intersection(anchor_response):
+            raise ValueError("Qwen floorplan response attempted a forbidden numeric geometry field")
+
+    if extracted and support_ids:scale_source="room_anchor_and_furniture_prior"
+    elif extracted:scale_source="room_anchor"
+    elif support_ids:scale_source="furniture_prior"
+    else:scale_source="relative_only"
+    return {"schema_version":"1.0","scale_source":scale_source,
+        "room_anchor_candidates":extracted,"supporting_anchor_ids":[x["anchor_id"] for x in extracted],
+        "axis_mapping":{x["anchor_id"]:x["room_axis"] for x in extracted},
+        "supporting_object_ids":support_ids,"category_by_object":category_by_object,
+        "rationale":{"room_anchor":str(anchor_response.get("rationale",""))[:500] if anchor_response else "",
+                     "furniture_prior":prior_rationale},
+        "floorplan_image_path":str(plan_path) if plan_path else None,
+        "floorplan_image_sha256":plan_sha,"model_evidence_only":True,
+        "ground_truth_used":False,"numeric_scale_computed_by":"deterministic room/geometry/prior solver"}
 
 
 def run(args: argparse.Namespace) -> dict:
@@ -343,7 +416,15 @@ def run(args: argparse.Namespace) -> dict:
             from peft import PeftModel
             model.model=PeftModel.from_pretrained(model.model,str(args.adapter),is_trainable=False).eval()
         per_view,failures=_review_views(model,active_views,rows_by_view,image_rows,args.blind_root)
-        scale_evidence=(_review_metric_scale(model,json.loads(args.scale_evidence_request.read_text(encoding="utf-8")))
+        visibility_states={}
+        for view in per_view:
+            for item in view.get("object_visibility",[]):
+                visibility_states.setdefault(item["physical_object_id"],[]).append(item.get("state","unknown"))
+        visibility_priority={"full":3,"partial":2,"occluded":1,"unknown":0}
+        qwen_visibility={oid:max(states,key=lambda x:visibility_priority.get(x,0))
+                         for oid,states in visibility_states.items() if states}
+        scale_evidence=(_review_metric_scale(model,json.loads(args.scale_evidence_request.read_text(encoding="utf-8")),
+                                              qwen_visibility)
                         if args.scale_evidence_request is not None else None)
     finally:
         import fcntl
@@ -406,7 +487,8 @@ def run(args: argparse.Namespace) -> dict:
             "model_id":str(args.model),"model_revision":verified_revision,
             "adapter_path":str(args.adapter) if args.adapter else None,
             "source_input_sha256":{"request":_sha256(args.scale_evidence_request),
-                "base_prediction_freeze_sha256":request.get("base_prediction_freeze_sha256")},
+                "base_prediction_freeze_sha256":request.get("base_prediction_freeze_sha256"),
+                "floorplan_image_sha256":scale_evidence.get("floorplan_image_sha256")},
             "source_code_sha256":_sha256(Path(__file__).resolve()),"ground_truth_used":False,
             "numeric_scale_computed_by":"deterministic geometry/statistics solver",
             "files":[{"path":args.scale_evidence_out.name,"sha256":_sha256(args.scale_evidence_out),

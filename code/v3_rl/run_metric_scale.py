@@ -16,8 +16,9 @@ CODE_ROOT = Path(__file__).resolve().parents[1]
 if str(CODE_ROOT) not in sys.path:
     sys.path.insert(0, str(CODE_ROOT))
 
-from metric_scale.v21_cuboid_meter import _relative_edge, scale_all_edges
+from metric_scale.v21_cuboid_meter import _relative_edge, run as run_room_anchor_route, scale_all_edges
 from v3_rl.furniture_prior_scale import estimate_scale
+from v3_rl.metric_fusion import fuse_scale_evidence
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -37,13 +38,89 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def _room_anchor_values(config_path: Path | None) -> dict[str, Any]:
-    if config_path is None:
-        return {}
+def _positive(value: Any) -> float | None:
+    try:result=float(value)
+    except (TypeError,ValueError):return None
+    return result if result>0 else None
+
+
+def _load_yaml(path: Path) -> dict[str, Any]:
     import yaml
-    config = yaml.safe_load(config_path.read_text(encoding="utf-8")) or {}
-    dims = config.get("room_anchors", {}).get("dimensions", {})
-    return {key: dims.get(key, {}) for key in ("room_length", "room_width")}
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def _room_config_with_qwen_anchors(template: dict[str, Any], qwen: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Fill missing length/width only from explicit plan labels Qwen read."""
+    config=json.loads(json.dumps(template))
+    dims=config.setdefault("room_anchors",{}).setdefault("dimensions",{})
+    accepted=[];comparisons=[]
+    for row in qwen.get("room_anchor_candidates",[]):
+        axis=row.get("room_axis")
+        key="room_length" if axis=="long_axis" else "room_width" if axis=="short_axis" else None
+        if key is None:continue
+        target=dims.setdefault(key,{})
+        try:value=float(row.get("dimension_value_m"))
+        except (TypeError,ValueError):continue
+        if value<=0:continue
+        current=target.get("value_m")
+        if current is not None:
+            try:
+                delta=abs(float(current)-value)/max(float(current),1e-9)
+            except (TypeError,ValueError):delta=None
+            comparisons.append({"dimension_key":key,"configured_value_m":current,
+                "floorplan_value_m":value,"relative_difference":delta,
+                "agreement":delta is not None and delta<=0.05})
+            continue
+        target.update({"value_m":value,"axis":"x" if key=="room_length" else "y",
+            "source":"Qwen3-VL extraction of an explicit floorplan dimension label",
+            "measurement_uncertainty_m":row.get("measurement_uncertainty_m"),
+            "user_confirmed":False,"documentation_verified":False,
+            "use_for_scale_calibration":True,"use_as_independent_test_target":False,
+            "qwen_anchor_id":row.get("anchor_id"),"qwen_anchor_confidence":row.get("confidence")})
+        accepted.append({"dimension_key":key,"anchor":row})
+    return config,{"accepted_floorplan_anchors":accepted,"configured_vs_plan_crosscheck":comparisons}
+
+
+def _run_room_route(args: argparse.Namespace, out: Path, config_path: Path | None,
+                    anchor_config: dict[str, Any], supplied: dict[str, Any]) -> tuple[dict[str, Any] | None, Path | None]:
+    if args.room_scale_route is not None:
+        route_doc=_read(args.room_scale_route)
+        input_values={"room_length":route_doc.get("room_length_input_m"),
+                      "room_width":route_doc.get("room_width_input_m")}
+        audit={}
+        for key,row in supplied.items():
+            route_value=input_values.get(key)
+            try:delta=abs(float(route_value)-float(row["value_m"]))/max(float(row["value_m"]),1e-9)
+            except (TypeError,ValueError):delta=None
+            audit[key]={"requested_value_m":row["value_m"],"route_value_m":route_value,
+                        "relative_difference":delta,"matches":delta is not None and delta<=0.05}
+        if not supplied or all(x["matches"] for x in audit.values()):
+            route_doc["anchor_input_crosscheck"]=audit
+            return route_doc,args.room_scale_route.resolve()
+        if args.v21_root is None:
+            raise ValueError("precomputed room scale route does not match the supplied room dimensions; rerun the solver")
+    if not supplied:
+        return None,None
+    if args.v21_root is None:
+        raise ValueError("room dimensions are present but no --v21-root or precomputed --room-scale-route was supplied")
+    route_name=("both" if set(supplied)=={"room_length","room_width"}
+                else "room_length" if "room_length" in supplied else "room_width")
+    generated_config=out/"metric_anchor_config_v3_generated.yaml"
+    import yaml
+    _write(generated_config,anchor_config)
+    repo_config=CODE_ROOT.parent/"config"/"metric_scale_v25"
+    wall_path=args.room_wall_config or repo_config/"room_wall_method.yaml"
+    length_path=args.room_length_config or repo_config/"room_length_method.yaml"
+    if not wall_path.is_file() or not length_path.is_file():
+        raise FileNotFoundError("V3 room solver configuration files are missing")
+    route_project=out/"room_anchor_solver_project"
+    run_id="v3_room_anchor_route"
+    route_args=argparse.Namespace(v21_root=args.v21_root.resolve(),anchor_config=generated_config,
+        wall_config=wall_path.resolve(),length_config=length_path.resolve(),project_root=route_project,
+        v22_source=(args.v22_source or CODE_ROOT/"metric_scale").resolve(),run_id=run_id,route=route_name)
+    run_room_anchor_route(route_args)
+    route_path=route_project/"runs"/run_id/"scale_route.json"
+    return _read(route_path),route_path
 
 
 def _prior_evidence(objects: list[dict[str, Any]], response: dict[str, Any]) -> list[dict[str, Any]]:
@@ -80,58 +157,53 @@ def _prior_evidence(objects: list[dict[str, Any]], response: dict[str, Any]) -> 
 
 
 def run(args: argparse.Namespace) -> dict[str, Any]:
-    out = args.out.resolve()
-    if out.exists():
-        raise FileExistsError(f"refusing to overwrite V3 metric output: {out}")
-    prediction = _read(args.predictions)
-    objects = prediction.get("objects", [])
-    if not isinstance(objects, list):
-        raise ValueError("predictions must contain an objects list")
-    anchor_values = _room_anchor_values(args.room_anchor_config)
-    supplied = {}
-    for name, row in anchor_values.items():
-        try:
-            value=float(row.get("value_m"))
-        except (TypeError,ValueError):
-            continue
-        if value>0:
-            supplied[name]=row
+    out=args.out.resolve()
+    if out.exists():raise FileExistsError(f"refusing to overwrite V3 metric output: {out}")
+    prediction=_read(args.predictions)
+    objects=prediction.get("objects",[])
+    if not isinstance(objects,list):raise ValueError("predictions must contain an objects list")
+    qwen=_read(args.qwen_scale_evidence) if args.qwen_scale_evidence is not None else {}
+    if qwen.get("ground_truth_used") is True:raise ValueError("Qwen scale evidence declares ground-truth use")
+    out.mkdir(parents=True,exist_ok=False)
 
-    if supplied:
-        if args.room_scale_route is None:
-            raise ValueError("room dimensions are present; supply the result of the matching V2.5 room-anchor route")
-        room_route = _read(args.room_scale_route)
-        scale = room_route.get("estimated_m_per_unit")
-        if scale is None:
-            scale = room_route.get("scale_m_per_vggt_unit")
-        scale = float(scale) if scale is not None and float(scale) > 0 else None
-        route = {
-            "route": "room_anchor_" + "+".join(sorted(supplied)),
-            "status": room_route.get("status", "room_anchor_diagnostic"),
-            "estimated_m_per_unit": scale,
-            "ci95": room_route.get("ci95", room_route.get("scale_ci95")),
-            "confidence": room_route.get("confidence", "unreliable"),
-            "supporting_anchors": room_route.get("supporting_anchors", []),
-            "source_route_file": str(args.room_scale_route.resolve()),
-            "room_anchor_inputs": {name: row for name, row in supplied.items()},
-            "scale_source": "user_or_floorplan_room_anchor",
-            "identifiability": "room_axis_anchor_solution",
-            "metric_labels_enabled": False,
-            "used_ground_truth": False,
-        }
-        route_family = "room_anchor"
-    else:
-        if args.qwen_scale_evidence is None or args.furniture_priors is None:
-            raise ValueError("without room length/width, require Qwen evidence and public furniture priors")
-        qwen = _read(args.qwen_scale_evidence)
-        if qwen.get("scale_source") not in {"furniture_prior", "relative_only"}:
-            raise ValueError("Qwen scale_source must be furniture_prior or relative_only")
-        priors_doc = _read(args.furniture_priors)
-        if priors_doc.get("split") not in {None, "train"}:
+    template_path=(args.room_anchor_config or (CODE_ROOT.parent/"config"/"metric_scale_v25"/"metric_anchor_config.yaml")).resolve()
+    anchor_config=_load_yaml(template_path) if template_path.is_file() else {}
+    anchor_audit={"accepted_floorplan_anchors":[],"configured_vs_plan_crosscheck":[]}
+    if qwen.get("room_anchor_candidates"):
+        anchor_config,anchor_audit=_room_config_with_qwen_anchors(anchor_config,qwen)
+    anchor_values=anchor_config.get("room_anchors",{}).get("dimensions",{})
+    supplied={}
+    for key in ("room_length","room_width"):
+        row=anchor_values.get(key,{})
+        value=_positive(row.get("value_m")) if isinstance(row,dict) else None
+        if value is not None:supplied[key]=row
+    room_route,room_route_path=_run_room_route(args,out,template_path,anchor_config,supplied)
+
+    anchor_config_plan_conflicts=[x for x in anchor_audit.get("configured_vs_plan_crosscheck",[])
+                                  if x.get("agreement") is False]
+    room_candidate=None
+    if room_route is not None:
+        room_scale=_positive(room_route.get("estimated_m_per_unit",room_route.get("scale_m_per_vggt_unit")))
+        if room_scale is not None and not anchor_config_plan_conflicts:
+            confidence_values=[float(x.get("anchor",{}).get("confidence",1.0))
+                for x in anchor_audit.get("accepted_floorplan_anchors",[])]
+            room_candidate={"scale_m_per_vggt_unit":room_scale,
+                "scale_ci95":room_route.get("ci95",room_route.get("scale_ci95")),
+                "confidence":room_route.get("confidence","low"),"status":room_route.get("status"),
+                "surface_completeness":room_route.get("surface_completeness"),
+                "qwen_anchor_confidence":min(confidence_values) if confidence_values else None,
+                "supporting_anchors":room_route.get("supporting_anchors",[]),
+                "route_file":str(room_route_path) if room_route_path else None,
+                "anchor_inputs":supplied}
+
+    furniture_result=None;furniture_candidate=None
+    if args.furniture_priors is not None:
+        priors_doc=_read(args.furniture_priors)
+        if priors_doc.get("split") not in {None,"train"}:
             raise ValueError("furniture prior library must come from public training split")
-        if any(priors_doc.get(key) is True for key in (
-                "office_measurements_used","ground_truth_used","sealed_evaluator_loaded",
-                "office_furniture_measurements_loaded","furniture_measurement_photos_loaded")):
+        forbidden_flags=("office_measurements_used","ground_truth_used","sealed_evaluator_loaded",
+            "office_furniture_measurements_loaded","furniture_measurement_photos_loaded")
+        if any(priors_doc.get(key) is True for key in forbidden_flags):
             raise ValueError("office furniture measurements are forbidden in the prior library")
         source_text=json.dumps(priors_doc,ensure_ascii=False).lower()
         if any(token in source_text for token in ("sealed_ground_truth/","sealed_evaluator/","office furniture tape")):
@@ -139,80 +211,85 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         prior_map=priors_doc.get("priors",priors_doc)
         valid_categories=set(prior_map)
         qwen["category_by_object"]={str(k):str(v) for k,v in qwen.get("category_by_object",{}).items()
-                                    if str(v) in valid_categories}
-        evidence = _prior_evidence(objects, qwen) if qwen.get("scale_source") == "furniture_prior" else []
-        prior_result = estimate_scale(evidence, priors_doc.get("priors", priors_doc),
-                                      bootstrap_samples=args.bootstrap, seed=args.seed,
-                                      min_objects=args.min_objects, min_categories=args.min_categories)
-        scale = prior_result.get("estimated_m_per_vggt_unit")
-        route = {
-            "route": "furniture_prior",
-            "status": prior_result.get("status"),
-            "estimated_m_per_unit": scale,
-            "ci95": prior_result.get("scale_ci95"),
-            "confidence": "medium" if prior_result.get("status") == "prior_supported_estimate" else "low",
-            "supporting_anchors": prior_result.get("category_contributions", []),
-            "scale_source": prior_result.get("scale_source", "public_furniture_size_priors"),
-            "identifiability": prior_result.get("identifiability", "relative_only_not_identifiable"),
-            "qwen_selected_object_ids": qwen.get("supporting_object_ids", []),
-            "qwen_rationale": qwen.get("rationale"),
-            "furniture_prior_result": prior_result,
-            "metric_labels_enabled": False,
-            "used_ground_truth": False,
-            "office_measurements_used": False,
-        }
-        route_family = "furniture_prior"
+            if str(v) in valid_categories}
+        evidence=_prior_evidence(objects,qwen) if qwen.get("supporting_object_ids") else []
+        furniture_result=estimate_scale(evidence,prior_map,bootstrap_samples=args.bootstrap,
+            seed=args.seed,min_objects=args.min_objects,min_categories=args.min_categories)
+        furniture_scale=_positive(furniture_result.get("estimated_m_per_vggt_unit"))
+        if furniture_scale is not None:
+            furniture_candidate={"scale_m_per_vggt_unit":furniture_scale,
+                "scale_ci95":furniture_result.get("scale_ci95"),
+                "confidence":"medium" if furniture_result.get("status")=="prior_supported_estimate" else "low",
+                "status":furniture_result.get("status"),"identifiability":furniture_result.get("identifiability"),
+                "supporting_anchors":furniture_result.get("category_contributions",[]),
+                "selected_object_ids":qwen.get("supporting_object_ids",[]),
+                "rationale":qwen.get("rationale")}
 
-    scaled = scale_all_edges(objects, route)
-    metric_prediction = {
-        "room_id": prediction.get("room_id"),
-        "room_type": prediction.get("room_type"),
-        "protocol_id": "GeoFactor_OfficeBlind_V3_metric_scale",
-        "units": "approximate estimated metres; not measured",
-        "scale_m_per_vggt_unit": route.get("estimated_m_per_unit"),
-        "scale_ci95": route.get("ci95"),
-        "scale_status": route.get("status"),
-        "scale_confidence": route.get("confidence"),
-        "scale_source": route.get("scale_source"),
-        "metric_labels_enabled": False,
-        "objects": scaled["objects"],
-        "ground_truth_used": False,
-    }
-    summary = {
-        "schema_version": "1.0",
-        "status": "approximate_metric_estimate" if route.get("estimated_m_per_unit") else "relative_only_not_identifiable",
-        "route_family": route_family,
-        "scale_m_per_vggt_unit": route.get("estimated_m_per_unit"),
-        "scale_ci95": route.get("ci95"),
-        "scale_confidence": route.get("confidence"),
-        "identifiability": route.get("identifiability"),
-        "supporting_anchors": route.get("supporting_anchors", []),
-        "relative_edges_by_axis": scaled["metric_doc"].get("relative_edges_by_axis"),
-        "estimated_edges_by_axis": scaled["edge_counts"],
-        "object_count": len(objects),
-        "ground_truth_used": False,
-        "metric_labels_enabled": False,
-        "note": "Numeric scale is computed by deterministic geometry/statistics code; Qwen contributes evidence selection only.",
-    }
-    _write(out / "scale_route.json", route)
-    _write(out / "predictions_metric.json", metric_prediction)
-    _write(out / "object_metric_dimensions.json", scaled["metric_doc"])
-    _write(out / "object_axis_segments_metric.json", scaled["segment_doc"])
-    _write(out / "v3_metric_scale_summary.json", summary)
+    fusion=fuse_scale_evidence(room_candidate,furniture_candidate,
+        conflict_floor_relative=args.conflict_floor_relative)
+    scale=_positive(fusion.get("scale_m_per_vggt_unit"))
+    if room_candidate and furniture_candidate:route_family="room_anchor+furniture_prior"
+    elif room_candidate:route_family="room_anchor"
+    elif furniture_candidate:route_family="furniture_prior"
+    else:route_family="relative_only"
+    route={"route":route_family,"status":fusion.get("status"),"estimated_m_per_unit":scale,
+        "ci95":fusion.get("scale_ci95"),"confidence":fusion.get("confidence","unreliable"),
+        "scale_source":route_family,"identifiability":fusion.get("identifiability"),
+        "supporting_anchors":{"room":room_candidate.get("supporting_anchors",[]) if room_candidate else [],
+                              "furniture":furniture_candidate.get("supporting_anchors",[]) if furniture_candidate else []},
+        "room_anchor_candidate":room_candidate,"furniture_prior_candidate":furniture_candidate,
+        "fusion_diagnostics":fusion,"qwen_scale_evidence":qwen,
+        "room_anchor_inputs":supplied,"floorplan_anchor_audit":anchor_audit,
+        "room_config_plan_conflicts":anchor_config_plan_conflicts,
+        "room_route_diagnostic":room_route if room_candidate is None or anchor_config_plan_conflicts else None,
+        "room_scale_route_file":str(room_route_path) if room_route_path else None,
+        "metric_labels_enabled":False,"used_ground_truth":False,"office_measurements_used":False}
+    scaled=scale_all_edges(objects,route)
+    status=(fusion.get("status") if scale is None else "approximate_metric_estimate")
+    metric_prediction={"room_id":prediction.get("room_id"),"room_type":prediction.get("room_type"),
+        "protocol_id":"GeoFactor_OfficeBlind_V3_metric_scale",
+        "units":"approximate estimated metres; not measured","scale_m_per_vggt_unit":scale,
+        "scale_ci95":fusion.get("scale_ci95"),"scale_status":status,
+        "scale_confidence":fusion.get("confidence"),"scale_source":route_family,
+        "metric_labels_enabled":False,"objects":scaled["objects"],"ground_truth_used":False}
+    summary={"schema_version":"1.1","status":status,"route_family":route_family,
+        "scale_m_per_vggt_unit":scale,"scale_ci95":fusion.get("scale_ci95"),
+        "scale_confidence":fusion.get("confidence"),"identifiability":fusion.get("identifiability"),
+        "room_anchor_candidate":room_candidate,"furniture_prior_candidate":furniture_candidate,
+        "fusion_diagnostics":fusion,"qwen_room_anchor_candidates":qwen.get("room_anchor_candidates",[]),
+        "qwen_selected_object_ids":qwen.get("supporting_object_ids",[]),
+        "relative_edges_by_axis":scaled["metric_doc"].get("relative_edges_by_axis"),
+        "estimated_edges_by_axis":scaled["edge_counts"],"object_count":len(objects),
+        "ground_truth_used":False,"metric_labels_enabled":False,
+        "note":"Qwen interprets explicit plan text and selects object evidence; room geometry and public priors provide numeric scale candidates; unreliable disagreement yields conflict/abstention."}
+
+    _write(out/"scale_route.json",route)
+    _write(out/"predictions_metric.json",metric_prediction)
+    _write(out/"object_metric_dimensions.json",scaled["metric_doc"])
+    _write(out/"object_axis_segments_metric.json",scaled["segment_doc"])
+    _write(out/"scale_fusion_diagnostics.json",fusion)
+    _write(out/"room_anchor_candidate.json",room_candidate)
+    _write(out/"furniture_prior_candidate.json",furniture_candidate or {"status":"not_identifiable"})
+    _write(out/"v3_metric_scale_summary.json",summary)
     output_files=[out/name for name in ("scale_route.json","predictions_metric.json",
-        "object_metric_dimensions.json","object_axis_segments_metric.json","v3_metric_scale_summary.json")]
+        "object_metric_dimensions.json","object_axis_segments_metric.json","scale_fusion_diagnostics.json",
+        "room_anchor_candidate.json","furniture_prior_candidate.json","v3_metric_scale_summary.json")]
+    generated_config=out/"metric_anchor_config_v3_generated.yaml"
+    if generated_config.is_file():output_files.append(generated_config)
+    if room_route_path is not None and room_route_path.is_file():output_files.append(room_route_path)
     inputs={"predictions":_sha256(args.predictions)}
-    for key,path in (("room_anchor_config",args.room_anchor_config),
-                     ("room_scale_route",args.room_scale_route),
-                     ("qwen_scale_evidence",args.qwen_scale_evidence),
-                     ("furniture_priors",args.furniture_priors)):
-        inputs[key]=_sha256(path) if path is not None else None
-    manifest={"freeze_schema":"GeoFactor OfficeBlind V3 metric scale candidate v1",
+    for key,path in (("room_anchor_config_template",template_path if template_path.is_file() else None),
+        ("room_scale_route",args.room_scale_route),("qwen_scale_evidence",args.qwen_scale_evidence),
+        ("furniture_priors",args.furniture_priors),
+        ("v21_geometry_freeze",(args.v21_root/"FINAL_PREDICTIONS_FROZEN.json") if args.v21_root else None)):
+        inputs[key]=_sha256(path) if path is not None and path.is_file() else None
+    manifest={"freeze_schema":"GeoFactor OfficeBlind V3 fused metric scale candidate v1",
         "route_family":route_family,"input_sha256":inputs,
-        "source_code_sha256":_sha256(Path(__file__).resolve()),
+        "source_code_sha256":{"run_metric_scale.py":_sha256(Path(__file__).resolve()),
+            "metric_fusion.py":_sha256(Path(__file__).with_name("metric_fusion.py"))},
         "ground_truth_used":False,"office_measurements_used":False,
-        "files":[{"path":path.name,"sha256":_sha256(path),"bytes":path.stat().st_size}
-                 for path in output_files]}
+        "files":[{"path":str(path.relative_to(out)) if out in path.parents else path.name,
+                  "sha256":_sha256(path),"bytes":path.stat().st_size} for path in output_files]}
     freeze_path=out/"V3_METRIC_PREDICTIONS_FROZEN.json"
     _write(freeze_path,manifest)
     (out/"V3_METRIC_PREDICTIONS_FROZEN.sha256").write_text(
@@ -221,17 +298,23 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Apply V3 room-anchor or furniture-prior metric scale to V2.1/V2.5 cuboids")
+    parser = argparse.ArgumentParser(description="Estimate and fuse V3 room-anchor and public furniture-prior scale evidence")
     parser.add_argument("--predictions", type=Path, required=True, help="frozen relative-size predictions JSON")
     parser.add_argument("--out", type=Path, required=True, help="new isolated V3 output directory")
     parser.add_argument("--room-anchor-config", type=Path, default=None)
     parser.add_argument("--room-scale-route", type=Path, default=None, help="output of the existing room_length/room_width/both solver")
+    parser.add_argument("--v21-root",type=Path,default=None,help="frozen V2.1/V2.5 geometry root for a fresh room-anchor solve")
+    parser.add_argument("--room-wall-config",type=Path,default=None)
+    parser.add_argument("--room-length-config",type=Path,default=None)
+    parser.add_argument("--v22-source",type=Path,default=None)
     parser.add_argument("--qwen-scale-evidence", type=Path, default=None, help="scale_source and supporting_object_ids; no numeric scale")
     parser.add_argument("--furniture-priors", type=Path, default=None, help="public train-only category size distributions")
     parser.add_argument("--bootstrap", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-objects", type=int, default=3)
     parser.add_argument("--min-categories", type=int, default=2)
+    parser.add_argument("--conflict-floor-relative",type=float,default=0.20,
+                        help="minimum relative route disagreement before scale fusion abstains")
     args = parser.parse_args()
     result = run(args)
     print(json.dumps(result, ensure_ascii=False, indent=2))

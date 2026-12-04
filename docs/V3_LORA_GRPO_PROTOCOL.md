@@ -1,7 +1,6 @@
 # GeoFactor OfficeBlind V3: LoRA + GRPO Protocol
 
-**Status: Qwen3-VL P0 passed; a 30-step public-train pilot is running in an isolated LF2 tmux session.** The trainer enforces
-the shared GPU lock and waits for one GPU with at least 32 GiB free. V3 is a
+**Status: Qwen3-VL P0 passed; the 30-step public-train pilot failed the reward-diversity gate; direct plan-image Qwen smoke passed.** V3 remains a
 separate experimental line. It keeps the V2.5 base checkpoint, predictions and
 viewers immutable.
 
@@ -14,7 +13,7 @@ relations into candidate centers, yaw angles and cuboid extents.
 
 For metric scale V3 will expose two explicit modes:
 
-- **Room-anchor mode:** when the input contains explicit length/width labels or the user supplies one or both room dimensions, candidate values and axis metadata feed the existing room solver. Qwen can select/map the supplied anchor IDs; the geometry solver estimates metres per VGGT unit from each supplied anchor, with length-only, width-only and both routes kept separate. The current V3 worker consumes already-extracted anchor candidates; raw floorplan OCR, dimension-line detection and plan-to-room registration are not yet implemented in this branch. Area-only plans or uncertain line matches do not identify a unique scale.
+- **Room-anchor mode:** Qwen-VL can inspect the supplied floorplan image directly and read explicit linear dimension labels, map their dimension lines to long/short room axes, and report OCR confidence/evidence. The deterministic V2.1 room-wall solver then checks those candidate dimensions against the VGGT room geometry. User-entered length-only, width-only and both routes remain separately identified. Area-only plans or uncertain labels do not identify a unique scale.
 - **Furniture-prior mode:** with no room dimension, Qwen identifies furniture subtype and visibility only. A prior library built from public training splits supplies category/subtype L/W/H distributions; a robust log-scale solver estimates an approximate scale and uncertainty. Each `physical_object_id` contributes once, horizontal L/W may swap, and H remains vertical. Qwen must not invent a furniture size. Without enough informative objects, V3 reports relative-only or abstains.
 
 The two modes are evaluated separately before any reliability-weighted fusion. The furniture-prior result is explicitly `estimated/approximate`; it is not a measured scale. Qwen3-VL selects evidence and source; the physical solver returns numeric `m/VGGT unit` and object dimensions.
@@ -23,13 +22,7 @@ The experiment separates five effects: V2.5 base; Qwen3-VL zero-shot + physics;
 LoRA-SFT + physics; LoRA-GRPO + physics; and deterministic physics without Qwen.
 This prevents attributing geometry-solver gains to the language-model adapter.
 
-The integrated inference path can ask the same local Qwen worker for a separate,
-non-numeric scale-evidence JSON (`--scale-evidence-request`). It validates IDs
-against the provided room anchors or unique object list, freezes that evidence,
-then `run_metric_scale.py` applies the existing room-anchor solver or the public
-furniture-prior solver after the physics candidate is written. The resulting
-per-object metric dimensions and axis segments are frozen in a separate output
-folder. The request template is `config/v3_scale_evidence_request_template.json`.
+The integrated inference path builds a scale-evidence request from unique V2.1/V2.5 object IDs, relative L/W/H, public training priors, optional configured room values and an optional floorplan image. Qwen-VL reads the plan image directly, extracts explicit unit-bearing dimension labels and maps each dimension line to the long/short room axis; the code accepts a single dimension object or a list but rejects unsupported units, area-only values and low-confidence labels. The same loaded Qwen session uses its per-view photos to update object visibility before selecting prior supports. `run_metric_scale.py` then fills a private room-anchor config, invokes the existing wall/room solver, estimates a separate public furniture-prior scale, and fuses those candidates by CI and reliability. Material disagreement produces a conflict diagnosis and no scale. Per-object metric dimensions, line segments, candidate sources and a SHA-256 freeze are written to a new output directory.
 
 ## Training sequence
 
@@ -67,13 +60,14 @@ Public training labels may supervise training reward; validation selects
 hyperparameters; test is frozen. Keep Office 235 as a held-out inference and
 post-freeze evaluation case.
 The currently staged ARKit10 subset has only five train scenes and 30 views; the
-public-train pilot has 25 projected relation views, five furniture-prior scale
-rows (four prior-supported candidates and one correct relative-only abstention),
-and five synthetic room-anchor rows covering length-only, width-only, and both.
-It is sufficient for a small RL pilot, not a broad accuracy claim. P0 v4
-completed with one nonzero-gradient relation update; the furniture-prior and
-room-anchor groups were unanimously correct and had saturated rewards. Peak P0
-VRAM was 12.493 GiB. No Office 235 adapter accuracy evaluation has run.
+pilot has 25 projected relation views, five furniture-prior rows (four
+prior-supported targets and one relative-only abstention), and five synthetic
+room-anchor rows covering length-only, width-only and both. P0 v4 passed with
+one nonzero-gradient relation update and two correct saturated groups (peak
+VRAM 12.493 GiB). The subsequent 30-step pilot ended incomplete: 4 updates, 10
+correct saturated groups and 16 zero-variance groups that were not correct. Its
+adapter is not promoted or claimed to improve accuracy. No Office 235 adapter
+accuracy evaluation has run.
 
 Report object precision/recall, cross-view IDF1, relation F1, 3D box IoU, center
 error, yaw MAE, per-axis dimension MAE/MAPE, guard residual, calibration/risk
@@ -94,10 +88,13 @@ sequence-mean log-probability ratio over the existing Transformers/PEFT stack.
 This is a compatibility smoke, not a standards-compliant TRL GRPO result. If processor, target modules or reward rollout fail,
 stop at P0 and correct the model-specific adapter before longer training.
 
-The passed P0 output is `p0_grpo_smoke_v4/`. The current 30-step pilot runs in
-tmux session `officeblind-v3-qwen3vl-pilot-20261205`. Logs and outputs are
-isolated under `/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/`.
-The input image ZIP SHA-256 is recorded in the accompanying REVIEW manifest.
+The passed P0 output is `p0_grpo_smoke_v4/`; the failed-gate pilot output is
+`pilot_grpo_v1/`. Logs and outputs are isolated under
+`/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/`. A direct
+Qwen3-VL floorplan vision smoke on a synthetic plan read the two explicit labels
+as 4.80 m (long axis) and 3.00 m (short axis); it used the base checkpoint, not
+the incomplete pilot adapter. The 12 unit/integration tests pass on LF2; no
+Office images or sealed measurements were used.
 
 References: [Qwen3-VL-4B model card](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct),
 [TRL GRPO trainer](https://huggingface.co/docs/trl/grpo_trainer),

@@ -20,7 +20,9 @@ V3 从已冻结的 V2.5 分支出发；当前先验证房间关系、遮挡/可�
 - P0 v2 已完成模型/图像输入、LoRA 注入、反向传播和保存；峰值显存 13.482 GiB，rank 8 可训练参数 5,898,240。关系任务四条 completion 奖励相同（std=0），没有更新；prior 与房间锚点各做了一次更新。按当前严格门禁仍不通过。v2 的早期清单曾按“至少一步成功”错误标为 `P0_COMPLETE`，此处明确覆盖其解释：不能视为门禁通过或准确率结果。
 - P0 v3 的关系任务完成一次非零梯度更新（峰值显存 12.493 GiB）；家具先验组四次都选择 `relative_only`，但训练目标仍残留一个不可支持的 object ID，组内 reward 无方差；锚点组四次都正确回答、尺度误差极小，属于 reward 饱和而非学习失败。已修正相对-only 的目标、饱和正确组判定，并保留“错误零方差组不通过”的门槛。
 - P0 v4 使用 `train_data_v5/` 和新输出 `p0_grpo_smoke_v4/`，现已通过：3 个任务组各生成 4 条 completion；关系任务组有 reward variance 并完成一次 LoRA 梯度更新，rank 8 可训练参数 5,898,240；先验与房间锚点组都正确饱和，无更新是预期结果。峰值显存 12.493 GiB，退出码 0。它验证训练通路，不代表准确率提升。
-- 独立的 30 步公开训练 pilot 已启动：tmux `officeblind-v3-qwen3vl-pilot-20261205`，输出 `pilot_grpo_v1/`、训练数据 `train_data_v6/`。它未读取任何 Office 235 或 sealed evaluator 数据；最终 reward/梯度记录还未读取，暂不报告 pilot 结果。
+- 独立的 30 步公开训练 pilot 已完成：4 个梯度更新、10 个全员正确的饱和组、16 个错误的零方差组，状态 `V3_GRPO_P0_INCOMPLETE_REWARD_OR_GRADIENT_GATE`。adapter 保留为实验产物，不晋升为 V3 最终模型；这一结果没有读取 Office 235 或 sealed evaluator 数据，也没有进行准确率评测。
+- 真实 Qwen3-VL-4B 视觉 smoke 读取了程序绘制的户型图：成功返回长轴 4.80 m、短轴 3.00 m，两条尺寸线对应正确；这次用了 base checkpoint，不是未通过 gate 的 pilot adapter。输出在 `qwen_floorplan_vision_smoke_v2/`。
+- V3 当前已有直接户型图图像输入：Qwen 读取显式标注及尺寸线并返回候选值/轴向/置信度；几何 solver 用实际冻结 VGGT 点云运行长、宽或双锚尺度路线。该 plan route 会与独立家具先验路线比较；一致时按CI/可靠性融合，差异显著时输出冲突并弃权。物理关系阶段先处理支撑补高/位置朝向，再把所有 L/W/H 应用到同一米/VGGT单位。
 
 ## 训练数据与隔离
 
@@ -28,7 +30,7 @@ V3 从已冻结的 V2.5 分支出发；当前先验证房间关系、遮挡/可�
 - 最新 pilot 数据有 25 条投影框关系/可见性样本、5 条家具先验尺度任务（4 个 prior-supported target、1 个 relative-only abstention）、5 条合成户型锚点样本（长-only、宽-only、长宽双锚均覆盖）。公开 3D 标注只用于训练标签；关系任务框由标注投影得到，所以属于 oracle localization pilot，不是端到端检测评测。
 - `TRAIN_DATA_MANIFEST.json` 明确标记 train-only；val/test、Office235 照片、办公室家具实测、sealed evaluator 均未加载。sealed 数值不进入 prompt、训练 reward、模型选择或阈值。
 - 训练源与输出均在 V3 唯一路径，不改动 V2.5。
-- 当前房间路线支持显式长、显式宽或两者的已提取配置/锚点候选；户型图原图的 OCR、尺寸线检测和户型图到三维房间坐标配准仍未实现，只有图片时不能自动创建尺度锚点。
+- 用户输入已有 room length/width 时优先保留；若配置为空则将 Qwen 从原始户型图读取的显式尺寸写入每次运行私有配置，调用现有 room-wall solver。若图片是面积图、缺少线性尺寸、标签/方向置信度不足或几何不完整，就不伪造唯一锚点。
 
 ## P0 结果与后续验收
 
@@ -42,10 +44,16 @@ P0 v4 的 manifest 确认：
 
 P0 通过只代表训练链路成立。30 步 pilot 仍只有五个公开训练场景，不足以证明家具尺寸、关系或定位准确率提升。后续需扩充独立公开场景 train/validation/test，并比较 V2.5、Qwen zero-shot + 物理求解、LoRA-SFT + 物理求解、LoRA-GRPO + 物理求解、确定性物理基线。
 
+当前的 12 个 LF2 CPU/合成集成测试全部通过；额外的真实 Qwen 图像输入 smoke 通过。测试覆盖单位转换/低置信弃权、单长/单宽/双锚、先验去重、房间与先验冲突弃权、同尺度应用至每个物件及输出冻结。测试不包含真实 Office 235 家具尺寸，sealed evaluator 未打开。
+
 ## 文件位置
 
 - 训练数据构建：`code/v3_rl/build_public_relation_sft.py`
 - P0 trainer：`code/v3_rl/train_v3_relation_grpo.py`
 - 公共家具先验尺度模块：`code/v3_rl/furniture_prior_scale.py`
+- 先验与户型锚融合：`code/v3_rl/metric_fusion.py`
+- 公开预测/先验到 Qwen 输入组装：`code/v3_rl/build_scale_evidence_request.py`
+- 合成/集成测试：`tests/test_v3_metric_scale.py`
+- Qwen GPU 户型视觉 smoke：`tests/manual_qwen_floorplan_vision_smoke.py`
 - 实验协议：`docs/V3_LORA_GRPO_PROTOCOL.md`
 - 运行日志及产物：LF2 唯一 V3 run directory（见上）。
