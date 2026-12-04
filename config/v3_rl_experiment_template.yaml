@@ -1,12 +1,12 @@
 version: GeoFactor OfficeBlind V3
-status: PLANNED_NO_TRAINING
+status: PUBLIC_TRAIN_PILOT_RUNNING
 parent_version: OfficeBlind_V2.5
 base_model:
-  model_id: null
-  local_path: null
-  revision_sha: null
-  verified_revision_file: null
-  architecture_contract_status: NOT_CHECKED
+  model_id: Qwen/Qwen3-VL-4B-Instruct
+  local_path: /home/jlyao/local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17
+  revision_sha: ebb281ec70b05090aa6165b016eac8ec08e71b17
+  verified_revision_file: /home/jlyao/local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17/VERIFIED_REVISION
+  architecture_contract_status: P0_multimodal_forward_backward_passed
 adapter:
   method: LoRA
   rank_sweep: [8, 16]
@@ -17,10 +17,17 @@ adapter:
   trainable_parameter_count: null
 rl:
   algorithm: GRPO
-  trainer: TRL_GRPOTrainer_OR_VERIFIED_CUSTOM
+  trainer: custom_clipped_group_relative_policy_gradient_sequence_mean_logprob
   num_generations: 4
   reward_contract: config/v3_scene_relation_reward_template.yaml
-  status: NOT_IMPLEMENTED_FOR_VERIFIED_QWEN35_CHECKPOINT
+  status: P0_GATE_PASSED_PILOT_RUNNING
+metric_scale_modes:
+  allowed:
+    - room_anchor_from_explicit_floorplan_or_user_length_or_width_or_both
+    - furniture_prior_from_public_train_size_distributions
+  no_anchor_behavior: approximate_estimate_with_uncertainty_or_relative_only_abstention
+  qwen_may_generate_numeric_furniture_dimensions: false
+  prior_scale_solver: robust_log_scale_with_object_level_deduplication_and_LW_swap
 data:
   training_sources:
     - public_dataset_training_split_only
@@ -33,9 +40,9 @@ data:
 evaluation:
   baselines:
     - V2.5_base
-    - Qwen35_zero_shot_plus_physics
-    - Qwen35_LoRA_SFT_plus_physics
-    - Qwen35_LoRA_GRPO_plus_physics
+    - Qwen3VL_zero_shot_plus_physics
+    - Qwen3VL_LoRA_SFT_plus_physics
+    - Qwen3VL_LoRA_GRPO_plus_physics
     - deterministic_physics_only
   primary_metrics:
     - object_precision_recall
@@ -49,7 +56,7 @@ evaluation:
   seeds: [42, 43, 44]
   test_access: after_adapter_and_prediction_freeze_only
 compute:
-  gpu_training_authorized: false
+  gpu_training_authorized: true
   admission_policy: require_explicit_authorization_and_successful_P0_memory_profile
   p0_required:
     - single_image_and_multi_image_processor_contract
@@ -57,3 +64,5 @@ compute:
     - LoRA_target_module_verification
     - peak_VRAM_and_step_time
     - GRPO_four_sample_rollout_and_reward_trace
+  current_public_train_data: arkit10_qwen_train_5_scenes_30_views_30_step_pilot
+  training_claim_gate: pilot_is_smoke_scale_no_accuracy_claim

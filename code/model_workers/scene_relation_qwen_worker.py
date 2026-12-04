@@ -1,8 +1,9 @@
-"""Local Qwen-VL scene-relation reviewer for frozen V2.5 candidates.
+"""Local Qwen-VL reviewer for frozen V2.5/V3 scene candidates.
 
-Qwen emits only qualitative relations and visibility evidence. It may not emit
-metric dimensions or 3D coordinates; numeric updates belong to the geometry
-optimizer. Raw photos remain local to the user's server.
+Qwen emits relations, visibility evidence, and optional scale-evidence choices.
+It may not emit numeric scale, metric dimensions, or 3D coordinates; numeric
+updates belong to deterministic geometry/statistics solvers. Raw photos remain
+local to the user's server.
 """
 from __future__ import annotations
 
@@ -212,11 +213,103 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
     return per_view,failures
 
 
+def _review_metric_scale(model, request: dict) -> dict:
+    """Select scale evidence; metric arithmetic stays in deterministic solvers."""
+    blocked_keys={"sealed_ground_truth_loaded","sealed_evaluator_loaded",
+        "office_furniture_measurements_loaded","office_furniture_measurements_used",
+        "furniture_tape_measurements_loaded","furniture_measurement_photos_loaded"}
+    if any(request.get(key) is True for key in blocked_keys):
+        raise ValueError("metric scale evidence request declares forbidden office/sealed measurements")
+    source_text=json.dumps(request,ensure_ascii=False).lower()
+    if any(token in source_text for token in ("sealed_ground_truth/","sealed_evaluator/","软尺测量表","家具真实测量")):
+        raise ValueError("forbidden sealed furniture-measurement marker found in scale evidence request")
+    anchor_rows=request.get("room_anchor_candidates",[])
+    object_rows=request.get("objects",[])
+    if anchor_rows:
+        ids={str(x.get("anchor_id")) for x in anchor_rows if x.get("anchor_id")}
+        context={"room_anchor_candidates":anchor_rows,
+                 "room_geometry_axes":request.get("room_geometry_axes",{}),
+                 "relative_room_extents_vggt_units":request.get("relative_room_extents_vggt_units",{}),
+                 "coordinate_frame":request.get("coordinate_frame")}
+        prompt=("Select the supplied explicit room-dimension anchors that correspond to the supplied room axes. "
+            "Use only listed anchor IDs and only long_axis or short_axis mappings. Do not calculate or output a "
+            "numeric metres-per-VGGT-unit scale or any furniture dimensions. Return JSON only: "
+            "{scale_source:room_anchor, supporting_anchor_ids:[...], axis_mapping:{anchor_id:long_axis|short_axis}, rationale:string}.\n"+
+            +json.dumps(context,ensure_ascii=False))
+        response=model.ask_json(prompt)
+        selected=[str(x) for x in response.get("supporting_anchor_ids",[]) if str(x) in ids]
+        mapping={str(k):str(v) for k,v in response.get("axis_mapping",{}).items()
+                 if str(k) in selected and v in {"long_axis","short_axis"}}
+        selected=[x for x in selected if x in mapping]
+        if selected:
+            result={"scale_source":"room_anchor","supporting_anchor_ids":selected,
+                    "axis_mapping":mapping,"rationale":str(response.get("rationale",""))[:500]}
+        else:
+            result={"scale_source":"relative_only","supporting_anchor_ids":[],"axis_mapping":{},
+                    "rationale":"no supplied room anchor could be mapped to a valid room axis"}
+    else:
+        id_to_obj={str(x.get("physical_object_id")):x for x in object_rows if x.get("physical_object_id")}
+        def has_usable_prior(row):
+            prior=row.get("prior_distribution")
+            if not isinstance(prior,dict):return False
+            count=prior.get("sample_count",prior.get("sample_count_physical_objects",0))
+            try:return int(count)>=2
+            except (TypeError,ValueError):return False
+        context={"room_anchor_available":False,"objects":[{
+            "physical_object_id":oid,"category":row.get("category"),
+            "visibility_state":row.get("visibility_state","unknown"),
+            "relative_dimensions_vggt_units":row.get("relative_dimensions_vggt_units"),
+            "prior_distribution":row.get("prior_distribution")}
+            for oid,row in sorted(id_to_obj.items())],
+            "selection_rules":["one physical_object_id once","prefer fully visible objects",
+                "partial objects may be used only if enough axes are visible and are lower-weight",
+                "never use occluded or unknown objects","use only listed public-train priors",
+                "consider L/W exchange, keep H vertical",
+                "if evidence is weak, choose relative_only","never output numeric dimensions or scale"]}
+        prompt=("Choose whether public furniture priors provide enough distinct, fully visible evidence for an "
+            "approximate global metres-per-VGGT-unit scale. Select only listed physical_object_id values with "
+            "a usable prior; do not count repeated views as separate objects. Do not calculate or output numeric "
+            "dimensions or scale. Return JSON only: {scale_source:furniture_prior|relative_only, "
+            "supporting_object_ids:[...], category_by_object:{physical_object_id:category}, rationale:string}.\n"+
+            +json.dumps(context,ensure_ascii=False))
+        response=model.ask_json(prompt)
+        selected=list(dict.fromkeys(str(x) for x in response.get("supporting_object_ids",[])
+                                    if str(x) in id_to_obj))
+        selected=[oid for oid in selected if id_to_obj[oid].get("visibility_state") in {"full","partial"}
+                  and has_usable_prior(id_to_obj[oid])]
+        category_by_object={str(k):str(v) for k,v in response.get("category_by_object",{}).items()
+                            if str(k) in selected}
+        if response.get("scale_source")=="furniture_prior" and selected:
+            result={"scale_source":"furniture_prior","supporting_object_ids":selected,
+                    "category_by_object":category_by_object,
+                    "rationale":str(response.get("rationale",""))[:500]}
+        else:
+            result={"scale_source":"relative_only","supporting_object_ids":[],
+                    "category_by_object":{},"rationale":str(response.get("rationale",
+                        "insufficient valid public-prior evidence"))[:500]}
+    forbidden={"scale_m_per_vggt_unit","estimated_m_per_vggt_unit","estimated_dimensions_m",
+               "metric_dimensions","room_scale_m_per_unit"}
+    if forbidden.intersection(response):
+        raise ValueError("Qwen metric-evidence response attempted forbidden numeric geometry fields")
+    result.update({"schema_version":"1.0","model_evidence_only":True,
+                   "ground_truth_used":False,"numeric_scale_computed_by":"deterministic geometry/statistics solver"})
+    return result
+
+
 def run(args: argparse.Namespace) -> dict:
     freeze_path=args.out.with_suffix(args.out.suffix+".freeze.json")
     freeze_sha_path=args.out.with_suffix(args.out.suffix+".freeze.sha256")
     if any(p.exists() for p in (args.out,freeze_path,freeze_sha_path,args.log)):
         raise FileExistsError(f"refusing to overwrite Qwen output bundle at {args.out}")
+    scale_freeze=(args.scale_evidence_out.with_suffix(args.scale_evidence_out.suffix+".freeze.json")
+                  if args.scale_evidence_out else None)
+    scale_sha=(args.scale_evidence_out.with_suffix(args.scale_evidence_out.suffix+".freeze.sha256")
+               if args.scale_evidence_out else None)
+    if args.scale_evidence_request is not None and args.scale_evidence_out is None:
+        raise ValueError("--scale-evidence-request requires --scale-evidence-out")
+    if args.scale_evidence_out is not None and any(x.exists() for x in
+            (args.scale_evidence_out,scale_freeze,scale_sha)):
+        raise FileExistsError(f"refusing to overwrite Qwen scale evidence bundle at {args.scale_evidence_out}")
     args.log.parent.mkdir(parents=True,exist_ok=True)
     for path in args.blind_root.rglob("*"):
         if "sealed" in path.name.lower() or "ground_truth" in path.name.lower():
@@ -246,7 +339,12 @@ def run(args: argparse.Namespace) -> dict:
             raise RuntimeError(f"GPU free memory changed below admission threshold ({free_mib//1048576} MiB)")
         model=QwenVL(str(args.model),revision=args.revision,local_files_only=True,
                      max_new_tokens=900,max_pixels=768*28*28,log_path=args.log)
+        if args.adapter is not None:
+            from peft import PeftModel
+            model.model=PeftModel.from_pretrained(model.model,str(args.adapter),is_trainable=False).eval()
         per_view,failures=_review_views(model,active_views,rows_by_view,image_rows,args.blind_root)
+        scale_evidence=(_review_metric_scale(model,json.loads(args.scale_evidence_request.read_text(encoding="utf-8")))
+                        if args.scale_evidence_request is not None else None)
     finally:
         import fcntl
         fcntl.flock(gpu_lock.fileno(),fcntl.LOCK_UN)
@@ -272,6 +370,7 @@ def run(args: argparse.Namespace) -> dict:
     request=json.loads(args.request.read_text(encoding="utf-8"))
     result = {"schema_version": "1.0", "status": "QWEN_RELATION_REVIEW_COMPLETE",
         "model_id": str(args.model), "model_revision": verified_revision,
+        "adapter_path":str(args.adapter) if args.adapter else None,
         "revision_argument_used": args.revision,
         "base_prediction_freeze_sha256": request.get("base_prediction_freeze_sha256"),
         "source_associations_sha256": _sha256(args.associations),
@@ -284,6 +383,8 @@ def run(args: argparse.Namespace) -> dict:
         "failures": failures,
         "n_views": len(active_views), "n_relations": len(aggregated),
         "ground_truth_used": False, "metric_dimensions_requested": False,
+        "scale_evidence_requested": scale_evidence is not None,
+        "numeric_scale_computed_by": "deterministic geometry/statistics solver",
         "position_or_angle_values_requested": False}
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -298,6 +399,22 @@ def run(args: argparse.Namespace) -> dict:
         "files":[{"path":args.out.name,"sha256":_sha256(args.out),"bytes":args.out.stat().st_size}]}
     freeze_path.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     freeze_sha_path.write_text(f"{_sha256(freeze_path)}  {freeze_path.name}\n",encoding="ascii")
+    if scale_evidence is not None:
+        args.scale_evidence_out.parent.mkdir(parents=True,exist_ok=True)
+        args.scale_evidence_out.write_text(json.dumps(scale_evidence,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        scale_manifest={"freeze_schema":"GeoFactor OfficeBlind V3 Qwen scale evidence v1",
+            "model_id":str(args.model),"model_revision":verified_revision,
+            "adapter_path":str(args.adapter) if args.adapter else None,
+            "source_input_sha256":{"request":_sha256(args.scale_evidence_request),
+                "base_prediction_freeze_sha256":request.get("base_prediction_freeze_sha256")},
+            "source_code_sha256":_sha256(Path(__file__).resolve()),"ground_truth_used":False,
+            "numeric_scale_computed_by":"deterministic geometry/statistics solver",
+            "files":[{"path":args.scale_evidence_out.name,"sha256":_sha256(args.scale_evidence_out),
+                      "bytes":args.scale_evidence_out.stat().st_size}]}
+        scale_freeze.write_text(json.dumps(scale_manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        scale_sha.write_text(f"{_sha256(scale_freeze)}  {scale_freeze.name}\n",encoding="ascii")
+        result["scale_evidence_out"]=str(args.scale_evidence_out)
+        result["scale_evidence_freeze_sha256"]=_sha256(scale_freeze)
     result["freeze_manifest"]=str(freeze_path)
     result["freeze_sha256"]=_sha256(freeze_path)
     return result
@@ -313,6 +430,11 @@ def main() -> int:
     ap.add_argument("--log", type=Path, required=True)
     ap.add_argument("--model", type=Path, default=MODEL)
     ap.add_argument("--revision", default=None)
+    ap.add_argument("--adapter",type=Path,default=None,help="optional frozen V3 LoRA adapter; base model remains immutable")
+    ap.add_argument("--scale-evidence-request",type=Path,default=None,
+                    help="optional room-anchor or furniture-prior evidence-selection request JSON")
+    ap.add_argument("--scale-evidence-out",type=Path,default=None,
+                    help="new separate path for Qwen's non-numeric scale evidence selection")
     ap.add_argument("--min-free-mib", type=int, default=24576)
     ap.add_argument("--wait-for-gpu-seconds", type=int, default=0,
                     help="wait under the shared non-preemptive GPU policy until the required VRAM is free")

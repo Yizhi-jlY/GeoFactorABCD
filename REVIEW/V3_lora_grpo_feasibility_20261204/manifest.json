@@ -1,0 +1,129 @@
+{
+  "schema_version": "1.2",
+  "task_id": "V3_lora_grpo_feasibility_20261204",
+  "status": "PUBLIC_TRAIN_PILOT_RUNNING",
+  "created_date_local": "2026-12-05",
+  "p0_v1": "failed_before_generation_missing_cli_defaults_no_gradient",
+  "p0_v2": "incomplete_one_zero_variance_failure",
+  "p0_v3": "incomplete_furniture_target_support_id_inconsistency",
+  "p0_v4": {
+    "status": "V3_GRPO_P0_COMPLETE",
+    "steps": 3,
+    "successful_gradient_steps": 1,
+    "saturated_correct_steps": 2,
+    "peak_vram_gib": 12.493,
+    "rank": 8,
+    "trainable_parameters": 5898240,
+    "accuracy_claim": false,
+    "manifest_sha256": "abba2c40c4c117555b466029ed43c5fd0e4a7a1833d4c1e83d654cdc3576a32c"
+  },
+  "pilot": {
+    "status": "launched",
+    "run_type": "30_step_public_train_only_pilot",
+    "tmux_session": "officeblind-v3-qwen3vl-pilot-20261205",
+    "run_dir": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/pilot_grpo_v1",
+    "log": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/pilot_grpo_v1.log",
+    "manifest_read": false,
+    "accuracy_claim": false
+  },
+  "user_authorized_qwen3_vl_rl": true,
+  "ground_truth_or_sealed_evaluator_read": false,
+  "v2_5_base_modified": false,
+  "model": {
+    "path": "/home/jlyao/local/geofactor/models/Qwen3-VL-4B-Instruct-ebb281ec70b05090aa6165b016eac8ec08e71b17",
+    "revision": "ebb281ec70b05090aa6165b016eac8ec08e71b17",
+    "verified_revision_file_sha256": "ec82977d4a9a7df45db593aaff09f4b5256f85541c18d01224fc607b08dbff03"
+  },
+  "runtime": {
+    "torch": "2.15.0+cu132",
+    "transformers": "5.24.1",
+    "peft": "0.22.0",
+    "trl": "not_installed_custom_group_relative_trainer"
+  },
+  "data": {
+    "dataset": "public ARKit10",
+    "source_split": "train_only",
+    "scenes": 5,
+    "rgb_views": 30,
+    "relation_rows": 25,
+    "furniture_prior_scale_rows": 5,
+    "furniture_prior_targets": 4,
+    "relative_only_abstentions": 1,
+    "synthetic_room_anchor_rows": 5,
+    "anchor_modes": [
+      "length_only",
+      "width_only",
+      "both"
+    ],
+    "office235_loaded": false,
+    "sealed_evaluator_loaded": false,
+    "image_bundle_sha256": "8787d6f8c8d1bd75ae2c45add779f6fe38bd697b3c69759b91ee1db56218a6ff",
+    "train_manifest_sha256": "a59ac4992bd7a435849b0b2cb805638be31afae612d994dad77425715ad89ba3",
+    "train_jsonl_sha256": "c6e687ca1efeb107d8134190616d5ae383c153f9b428df14f891357aa64d7ffb"
+  },
+  "launch_gpu_snapshot": {
+    "index": 1,
+    "free_mib": 33223,
+    "total_mib": 49140,
+    "minimum_free_mib": 32768,
+    "preemption": "none"
+  },
+  "remote_run_script_hashes": {
+    "build_public_relation_sft.py": "2cab94f9570818ef6c7fe4842aa710887324111918beaa94bc88f73f7296cdaa",
+    "train_v3_relation_grpo.py": "a527691ae28b62439184c7cc86a9cb4000f53cdcebe07b7e2fe262e48521bcbd"
+  },
+  "files": [
+    {
+      "path": "REVIEW/V3_lora_grpo_feasibility_20261204/INDEX.md",
+      "sha256": "0065f64afe0508a69d6d7e620c904fa2b206750ac6724b489d397906bb662301"
+    },
+    {
+      "path": "REVIEW/V3_lora_grpo_feasibility_20261204/V3_lora_grpo_feasibility_20261204.md",
+      "sha256": "95daad3a93b8e575f1e445f0f9a009e7e74149de30b0d5b3c216047ae64ce821"
+    },
+    {
+      "path": "docs/V3_LORA_GRPO_PROTOCOL.md",
+      "sha256": "1338a426bb56b4a84abbcb134c8f7d7ea37640a1ecfbebd57b1d696c8ddd39db"
+    },
+    {
+      "path": "config/v3_rl_experiment_template.yaml",
+      "sha256": "3147cbc73310e3a7f53c5674df7e115644aa5a018a785794d1c9b69c133351a9"
+    },
+    {
+      "path": "config/v3_scene_relation_reward_template.yaml",
+      "sha256": "dab40c8d2b41b74f81955aeeeedfa01115eccb5aee1d6f9d7d85920a92f817f7"
+    },
+    {
+      "path": "config/v3_scale_evidence_request_template.json",
+      "sha256": "e588ab7d5df01eb008aaf61de2e53ef2dbb942639a353716e8fca0454f96dba3"
+    },
+    {
+      "path": "code/v3_rl/__init__.py",
+      "sha256": "4fe594929205a285222417b97bd78540f68f84a1cdaabe94a3ee89bd5b1e5c1e"
+    },
+    {
+      "path": "code/v3_rl/build_public_relation_sft.py",
+      "sha256": "2cab94f9570818ef6c7fe4842aa710887324111918beaa94bc88f73f7296cdaa"
+    },
+    {
+      "path": "code/v3_rl/train_v3_relation_grpo.py",
+      "sha256": "a527691ae28b62439184c7cc86a9cb4000f53cdcebe07b7e2fe262e48521bcbd"
+    },
+    {
+      "path": "code/v3_rl/furniture_prior_scale.py",
+      "sha256": "f4f8dc16a73715a27fbe52a8ca544d55aa63d621f65120661945ee4a79cb7d44"
+    },
+    {
+      "path": "code/v3_rl/run_metric_scale.py",
+      "sha256": "22ad4fe595a69812200e6aac3ed778bd956209d39dc4a6efc63041089caff48c"
+    },
+    {
+      "path": "code/model_workers/scene_relation_qwen_worker.py",
+      "sha256": "f434b25050beabcefb1a0a07b7892569080beccd6e53e2ffbc18a063f593f30d"
+    },
+    {
+      "path": "code/run_scene_interaction_pipeline.py",
+      "sha256": "e97a270904ab5f4a55f475d2a82b4574c00a71266832c6449beb05950b6dc7fc"
+    }
+  ]
+}
