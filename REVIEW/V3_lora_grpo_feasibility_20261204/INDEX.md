@@ -13,7 +13,7 @@
 
 ## Next gate
 
-The module tests pass and the plan-image smoke passes on the base model. The pilot adapter remains unpromoted because reward variance was inadequate; retraining needs richer public train examples or an SFT warm start, followed by validation on a scene-disjoint public split. Do not use the adapter or claim accuracy gains until that gate passes. Freeze all V3 predictions before any independent sealed evaluation.
+All 14 LF2 unit/integration tests pass, the synthetic Qwen plan-image smoke passes on the base model, and the full synthetic Qwen→room-anchor solver→shared-scale path passes. The pilot adapter remains unpromoted because reward variance was inadequate; retraining needs richer public train examples or an SFT warm start, followed by validation on a scene-disjoint public split. Do not use the adapter or claim accuracy gains until that gate passes. Freeze all V3 predictions before any independent sealed evaluation.
 
 See [the full feasibility and protocol note](V3_lora_grpo_feasibility_20261204.md) and [the V3 protocol in source](../../docs/V3_LORA_GRPO_PROTOCOL.md).
 

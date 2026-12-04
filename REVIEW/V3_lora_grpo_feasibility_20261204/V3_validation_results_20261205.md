@@ -10,9 +10,11 @@ V3 户型图输入、锚点解析、单一米制尺度融合和逐物体尺寸�
 
 `python -m unittest discover -s v3_validation_source/tests -p 'test_*.py' -v`
 
-12 项全部通过，覆盖：
+14 项全部通过，覆盖：
 
 - 显式单位解析、轴向映射、面积-only/低置信锚弃权和同轴尺寸冲突；
+- 直接调用 V2.1 房间墙面对求解器的合成房间几何 smoke；
+- Qwen 读取的双锚尺寸写入私有配置，再经冻结 VGGT 点云墙面对 solver 与共享尺度应用；
 - Qwen 请求由 V2.1/V2.5 唯一物体 ID、VGGT 相对 L/W/H、公共训练集先验和房间配置生成；
 - 用户输入长-only、宽-only、双锚时都使用同一个全局比例尺；
 - Qwen 从户型图候选填充运行私有配置，并调用房间锚路由接口；
@@ -31,6 +33,8 @@ V3 户型图输入、锚点解析、单一米制尺度融合和逐物体尺寸�
 - 短轴：3.00 m。
 
 结果为 `PASS`，原始输出位于 LF2：`/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205/qwen_floorplan_vision_smoke_v3/floorplan_vision_smoke.json`。测试直接调用 V3 worker 的户型图分支；本次用 base 模型，不使用未通过训练 gate 的 pilot adapter。
+
+同一合成房间点云经现有 V2.1 墙面对求解器验证：长宽双锚估计为约 `1.00014 m/VGGT unit`（合成真值 1.0）。完整的 Qwen 候选→私有锚点配置→冻结点云 solver→融合/逐物体应用路径也通过。单长只得到门窗跨度的 partial/low-confidence 诊断；单宽在没有两组可交叉验证的完整墙面对时弃权。这是预期的完整度门控；有可用家具先验时，统一尺度模块会采用先验候选并报告来源/置信度，否则保持 relative-only。
 
 ## RL pilot 状态
 

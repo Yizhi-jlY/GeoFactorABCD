@@ -16,6 +16,9 @@ sys.path.insert(0,str(REPO/"code"))
 
 from model_workers.scene_relation_qwen_worker import _review_metric_scale
 from metric_scale.v21_cuboid_meter import scale_all_edges
+from metric_scale.v21_cuboid_meter import solve_room_width_only
+from metric_scale.v22_length_anchor import solve_room_length
+from metric_scale.v22_room_anchor import solve as solve_room_both
 from v3_rl.floorplan_evidence import normalize_room_anchor_candidates
 from v3_rl.build_scale_evidence_request import build_request
 from v3_rl.metric_fusion import fuse_scale_evidence
@@ -87,15 +90,18 @@ class FloorplanEvidenceTests(unittest.TestCase):
                     "category_by_object":{"desk":"desk"},"rationale":"visible unique desk with a public prior"}
         with tempfile.TemporaryDirectory() as tmp:
             image_path=Path(tmp)/"plan.png";Image.new("RGB",(160,120),"white").save(image_path)
+            visible_obj={**_object(),"category":"unknown_boxed_object","prior_distribution":None}
             request={"floorplan_image_path":str(image_path),"minimum_anchor_confidence":0.75,
                 "room_geometry_axes":{"long_axis":"x","short_axis":"y"},
-                "objects":[{**_object(),"prior_distribution":{"sample_count":12,"source":"public train"}}]}
+                "public_prior_categories":{"desk":{"sample_count":12,"source":"public training split"}},
+                "objects":[visible_obj]}
             qwen=FakeQwen();result=_review_metric_scale(qwen,request)
         self.assertEqual(len(qwen.calls),2)
         self.assertIsNotNone(qwen.calls[0][1])
         self.assertEqual(result["scale_source"],"room_anchor_and_furniture_prior")
         self.assertAlmostEqual(result["room_anchor_candidates"][0]["dimension_value_m"],4.77,places=6)
         self.assertEqual(result["supporting_object_ids"],["desk"])
+        self.assertEqual(result["category_by_object"],{"desk":"desk"})
         self.assertNotIn("scale_m_per_vggt_unit",result)
 
 
@@ -131,6 +137,108 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_direct_plan_anchors_run_through_v21_wall_solver_and_shared_scale(self):
+        import numpy as np
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);v21=root/"frozen_v21";v21.mkdir()
+            out=root/"v3_metric";pred=root/"relative_predictions.json"
+            anchor=root/"anchor_template.yaml";qwen=root/"qwen_plan_evidence.json"
+            wall_cfg=root/"wall.yaml";length_cfg=root/"length.yaml"
+            rng=np.random.default_rng(4);length,width,height=4.0,3.0,2.5;walls=[]
+            for x in (0.0,length):
+                walls.append(np.c_[rng.normal(x,.004,12000),rng.uniform(0,width,12000),rng.uniform(0,height,12000)])
+            for y in (0.0,width):
+                walls.append(np.c_[rng.uniform(0,length,12000),rng.normal(y,.004,12000),rng.uniform(0,height,12000)])
+            floor=np.c_[rng.uniform(0,length,30000),rng.uniform(0,width,30000),rng.normal(0,.003,30000)]
+            for x in (0.0,length):
+                floor=np.vstack([floor,np.c_[rng.normal(x,.015,6000),rng.uniform(0,width,6000),rng.normal(0,.003,6000)]])
+            for y in (0.0,width):
+                floor=np.vstack([floor,np.c_[rng.uniform(0,length,6000),rng.normal(y,.015,6000),rng.normal(0,.003,6000)]])
+            points=np.vstack(walls+[floor])
+            cameras=np.c_[rng.uniform(.1,length-.1,30),rng.uniform(.1,width-.1,30),rng.uniform(.8,1.8,30)]
+            np.savez_compressed(v21/"room_cloud_aux.npz",xyz=points)
+            (v21/"camera_poses.json").write_text(json.dumps({"poses":[{"camera_center_room":p.tolist()} for p in cameras]}))
+            dim={"L":{"observed_extent_relative":2.0,"confidence":.9},
+                 "W":{"observed_extent_relative":1.0,"confidence":.9},
+                 "H":{"observed_extent_relative":1.5,"confidence":.9}}
+            objs=[{"physical_object_id":"door1","category":"door","center":[.7,.3,1.0],"observed_views":4,"dimensions":dim},
+                {"physical_object_id":"window1","category":"window","center":[3.5,.3,1.0],"observed_views":4,"dimensions":dim},
+                {**_object(),"center":[2.0,1.5,.75],"local_axes":{"L":[1,0,0],"W":[0,1,0],"H":[0,0,1]}}]
+            (v21/"predictions.json").write_text(json.dumps({"room_id":"synthetic","objects":objs}))
+            (v21/"instance_associations.json").write_text(json.dumps({"objects":[],"observation_associations":[]}))
+            freeze={"freeze_schema":"synthetic_test_v21_freeze","ground_truth_used_for_inference":False}
+            (v21/"FINAL_PREDICTIONS_FROZEN.json").write_text(json.dumps(freeze))
+            import hashlib
+            fs=hashlib.sha256((v21/"FINAL_PREDICTIONS_FROZEN.json").read_bytes()).hexdigest()
+            (v21/"FINAL_PREDICTIONS_FROZEN.sha256").write_text(fs+"  FINAL_PREDICTIONS_FROZEN.json\n")
+            anchor.write_text("room_anchors:\n  enabled: true\n  dimensions:\n    room_length:\n      value_m: null\n      axis: x\n      measurement_uncertainty_m: null\n    room_width:\n      value_m: null\n      axis: y\n      measurement_uncertainty_m: null\n")
+            wall={"bootstrap":30,"seed":5,"room_wall":{"distance_threshold_relative":.018,
+                "max_tilt_deg":16,"angular_pair_tolerance_deg":12,"min_support_ratio":.025,
+                "min_wall_shared_span":.45,"min_floor_span":.70,"min_boundary_witness":.08,
+                "anchor_log_disagreement":.18}}
+            wall_cfg.write_text(json.dumps(wall));length_cfg.write_text(json.dumps({**wall,
+                "length_fallback":{"use_door_window_wall_plane_center_span_as_diagnostic":True}}))
+            qwen.write_text(json.dumps({"scale_source":"room_anchor","room_anchor_candidates":[
+                {"anchor_id":"A","dimension_value_m":length,"room_axis":"long_axis","confidence":.98},
+                {"anchor_id":"B","dimension_value_m":width,"room_axis":"short_axis","confidence":.98}]}))
+            args=Namespace(predictions=pred,out=out,room_anchor_config=anchor,room_scale_route=None,
+                v21_root=v21,room_wall_config=wall_cfg,room_length_config=length_cfg,v22_source=REPO/"code"/"metric_scale",
+                qwen_scale_evidence=qwen,furniture_priors=None,bootstrap=40,seed=5,
+                min_objects=3,min_categories=2,conflict_floor_relative=.2)
+            pred.write_text(json.dumps({"room_id":"synthetic","objects":[objs[-1]]}))
+            result=run_metric_scale(args)
+            metric=json.loads((out/"predictions_metric.json").read_text())
+        self.assertEqual(result["route_family"],"room_anchor")
+        self.assertAlmostEqual(result["scale_m_per_vggt_unit"],1.0,delta=.03)
+        dims=metric["objects"][0]["estimated_dimensions_m"]
+        self.assertAlmostEqual(dims["L"],2.0,delta=.08)
+        self.assertAlmostEqual(dims["W"],1.0,delta=.08)
+        self.assertAlmostEqual(dims["H"],1.5,delta=.08)
+
+    def test_existing_v21_wall_solver_routes_on_synthetic_room_geometry(self):
+        import numpy as np
+        rng=np.random.default_rng(4);length,width,height=4.0,3.0,2.5
+        walls=[]
+        for x in (0.0,length):
+            walls.append(np.c_[rng.normal(x,.004,12000),rng.uniform(0,width,12000),rng.uniform(0,height,12000)])
+        for y in (0.0,width):
+            walls.append(np.c_[rng.uniform(0,length,12000),rng.normal(y,.004,12000),rng.uniform(0,height,12000)])
+        floor=np.c_[rng.uniform(0,length,30000),rng.uniform(0,width,30000),rng.normal(0,.003,30000)]
+        for x in (0.0,length):
+            floor=np.vstack([floor,np.c_[rng.normal(x,.015,6000),rng.uniform(0,width,6000),rng.normal(0,.003,6000)]])
+        for y in (0.0,width):
+            floor=np.vstack([floor,np.c_[rng.uniform(0,length,6000),rng.normal(y,.015,6000),rng.normal(0,.003,6000)]])
+        points=np.vstack(walls+[floor])
+        cameras=np.c_[rng.uniform(.1,length-.1,30),rng.uniform(.1,width-.1,30),rng.uniform(.8,1.8,30)]
+        objects=[{"physical_object_id":"door1","category":"door","center":[.7,.3,1.0],"observed_views":4},
+                 {"physical_object_id":"window1","category":"window","center":[3.5,.3,1.0],"observed_views":4}]
+        wall_cfg={"distance_threshold_relative":.018,"max_tilt_deg":16,"angular_pair_tolerance_deg":12,
+            "min_support_ratio":.025,"min_wall_shared_span":.45,"min_floor_span":.70,
+            "min_boundary_witness":.08,"anchor_log_disagreement":.18}
+        both_anchor={"room_anchors":{"enabled":True,"dimensions":{
+            "room_length":{"value_m":length,"measurement_uncertainty_m":.02},
+            "room_width":{"value_m":width,"measurement_uncertainty_m":.02}}}}
+        both,_=solve_room_both(points,cameras,both_anchor,wall_cfg,boot=30,seed=5,objects=objects)
+        self.assertEqual(both["status"],"estimated_from_observed_wall_pairs")
+        self.assertAlmostEqual(both["estimated_m_per_unit"],1.0,delta=.03)
+        length_anchor={"room_anchors":{"enabled":True,"dimensions":{
+            "room_length":{"value_m":length,"measurement_uncertainty_m":.02},"room_width":{"value_m":None}}}}
+        length_route=solve_room_length(points,cameras,length_anchor,
+            {"room_wall":wall_cfg,"length_fallback":{"use_door_window_wall_plane_center_span_as_diagnostic":True}},
+            seed=5,objects=objects)
+        self.assertIn(length_route["status"],{
+            "estimated_from_room_length_wall_pairs","estimated_from_door_window_center_span_length_partial"})
+        if length_route["status"]=="estimated_from_door_window_center_span_length_partial":
+            self.assertFalse(length_route["length_is_complete_room_boundary"])
+        width_anchor={"room_anchors":{"enabled":True,"dimensions":{
+            "room_length":{"value_m":None},"room_width":{"value_m":width,"measurement_uncertainty_m":.02}}}}
+        width_route=solve_room_width_only(points,cameras,objects,width_anchor,wall_cfg,seed=5)
+        if width_route.get("estimated_m_per_unit") is not None:
+            self.assertAlmostEqual(width_route["estimated_m_per_unit"],1.0,delta=.03)
+        else:
+            self.assertIn(width_route["status"],{"partial_extent_or_inconsistent_width_wall_pairs",
+                "not_identifiable_missing_door_or_window_center"})
+
     def test_room_and_prior_fusion_applies_one_scale_to_every_object_and_freezes(self):
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp);pred=root/"predictions.json";anchor=root/"anchor.yaml";route=root/"room_route.json"

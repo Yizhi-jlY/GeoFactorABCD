@@ -358,10 +358,15 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
     elif extracted:scale_source="room_anchor"
     elif support_ids:scale_source="furniture_prior"
     else:scale_source="relative_only"
+    provenance=request.get("data_provenance",{})
+    input_hashes=request.get("input_sha256",{})
     return {"schema_version":"1.0","scale_source":scale_source,
         "room_anchor_candidates":extracted,"supporting_anchor_ids":[x["anchor_id"] for x in extracted],
         "axis_mapping":{x["anchor_id"]:x["room_axis"] for x in extracted},
         "supporting_object_ids":support_ids,"category_by_object":category_by_object,
+        "public_prior_categories":public_prior_categories,
+        "furniture_prior_source_split":provenance.get("furniture_priors_split"),
+        "furniture_prior_library_sha256":input_hashes.get("furniture_priors"),
         "rationale":{"room_anchor":str(anchor_response.get("rationale",""))[:500] if anchor_response else "",
                      "furniture_prior":prior_rationale},
         "floorplan_image_path":str(plan_path) if plan_path else None,

@@ -197,8 +197,14 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "anchor_inputs":supplied}
 
     furniture_result=None;furniture_candidate=None
+    priors_doc=None
     if args.furniture_priors is not None:
         priors_doc=_read(args.furniture_priors)
+    elif qwen.get("public_prior_categories") and qwen.get("furniture_prior_source_split"):
+        priors_doc={"split":qwen.get("furniture_prior_source_split"),
+            "priors":qwen.get("public_prior_categories"),"office_measurements_used":False,
+            "source_sha256":qwen.get("furniture_prior_library_sha256")}
+    if priors_doc is not None:
         if priors_doc.get("split") not in {None,"train"}:
             raise ValueError("furniture prior library must come from public training split")
         forbidden_flags=("office_measurements_used","ground_truth_used","sealed_evaluator_loaded",
@@ -223,6 +229,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "status":furniture_result.get("status"),"identifiability":furniture_result.get("identifiability"),
                 "supporting_anchors":furniture_result.get("category_contributions",[]),
                 "selected_object_ids":qwen.get("supporting_object_ids",[]),
+                "prior_library_sha256":priors_doc.get("source_sha256"),
                 "rationale":qwen.get("rationale")}
 
     fusion=fuse_scale_evidence(room_candidate,furniture_candidate,

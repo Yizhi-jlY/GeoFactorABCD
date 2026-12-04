@@ -6,10 +6,11 @@ viewers immutable.
 
 ## Model role
 
-The Qwen3-VL policy proposes evidence-backed scene relations, visibility labels and
-possible missed 2D instances. It does not emit metric dimensions or free-form 3D
-coordinates. A deterministic, robust geometry optimizer converts validated
-relations into candidate centers, yaw angles and cuboid extents.
+The Qwen3-VL policy proposes evidence-backed scene relations, visibility labels,
+possible missed 2D instances, and reads explicitly printed room dimensions from
+a supplied plan. It does not invent furniture dimensions, a VGGT scale, or
+free-form 3D coordinates. A deterministic, robust geometry optimizer converts
+validated relations into candidate centers, yaw angles and cuboid extents.
 
 For metric scale V3 will expose two explicit modes:
 
