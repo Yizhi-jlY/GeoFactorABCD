@@ -1,0 +1,6 @@
+{
+  "schema_version": "1.0",
+  "description": "Optional qualitative support/contact anchors. Each entry must name an existing physical_object_id and state its evidence source.",
+  "support_relations": [],
+  "ground_truth_used": false
+}

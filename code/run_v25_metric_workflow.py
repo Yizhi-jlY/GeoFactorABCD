@@ -18,6 +18,7 @@ sys.path.insert(0, str(CODE))
 
 from build_file_viewer import build as build_viewer
 from freeze_predictions_v2_5 import freeze
+from scene_relations import generate as generate_scene_relations
 from metric_scale.common import read_json, write_json
 from metric_scale.v21_cuboid_meter import run as run_meter
 
@@ -168,6 +169,8 @@ def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dic
 def run(args: argparse.Namespace) -> dict[str, Any]:
     _positive(args.room_length_m, "room_length_m")
     _positive(args.room_width_m, "room_width_m")
+    if args.scene_relations_config is not None and not args.scene_relations_config.is_file():
+        raise FileNotFoundError(args.scene_relations_config)
     for label in ("room_length_uncertainty_m", "room_width_uncertainty_m"):
         value = getattr(args, label)
         if value is not None and value < 0:
@@ -198,6 +201,15 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     viewer_manifest_path = run_root / "viewer_v25_metric_manifest.json"
     viewer_manifest = build_viewer(viewer_out, viewer_manifest_path, run_root / "predictions_v2_5.json")
     _write_run_report(run_root, result, frozen, viewer_manifest)
+    interaction_result = None
+    if args.scene_relations_config is not None:
+        interaction_out = run_root / "scene_interaction_candidates"
+        interaction_result = generate_scene_relations(
+            run_root=run_root,
+            relation_config_path=args.scene_relations_config,
+            project_root=ROOT,
+            output_dir=interaction_out,
+        )
     result.update({
         "run_root": str(run_root),
         "viewer": str(viewer_out),
@@ -205,6 +217,14 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "prediction_sha256": _sha256(run_root / "predictions_v2_5.json"),
         "viewer_sha256": viewer_manifest["viewer_sha256"],
     })
+    if interaction_result is not None:
+        result["scene_interaction_candidates"] = interaction_result
+        with (run_root / "report.md").open("a", encoding="utf-8") as report:
+            report.write("\n## Scene relations and interaction candidates\n\n")
+            report.write(f"- Candidate freeze SHA-256: `{interaction_result['candidate_freeze_sha256']}`\n")
+            report.write(f"- Relation candidate count: {interaction_result['relation_count']}\n")
+            report.write(f"- Separate candidate Viewer: `{interaction_result['candidate_viewer']}`\n")
+            report.write("- These relation-derived candidates do not modify the frozen V2.5 base predictions.\n")
     write_json(run_root / "workflow_summary.json", result)
     return result
 
@@ -217,6 +237,8 @@ def main() -> int:
     parser.add_argument("--room-width-m", type=float, default=None)
     parser.add_argument("--room-length-uncertainty-m", type=float, default=None)
     parser.add_argument("--room-width-uncertainty-m", type=float, default=None)
+    parser.add_argument("--scene-relations-config", type=Path, default=None,
+                        help="optional qualitative support/contact relation config; writes separate candidates after base freeze")
     args = parser.parse_args()
     result = run(args)
     print(json.dumps(result, ensure_ascii=False, indent=2))
