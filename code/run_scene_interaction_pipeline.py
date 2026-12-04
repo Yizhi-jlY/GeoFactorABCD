@@ -108,14 +108,19 @@ def main()->int:
             if args.recall_assets_root is None or args.recall_scale_estimate is None:
                 raise ValueError("--run-object-recall requires --recall-assets-root and --recall-scale-estimate")
             asset_root=args.recall_assets_root.resolve();object_recall_dir=out/"object_recall_candidate"
+            baseline_root=asset_root.parent.parent
+            recall_room_frame=baseline_root/"room_frame.json"
+            if not recall_room_frame.is_file():recall_room_frame=room_frame
+            recall_camera_poses=baseline_root/"camera_poses.json"
+            if not recall_camera_poses.is_file():recall_camera_poses=camera_poses
             recall_command=[sys.executable,str(CODE/"promote_missed_instance_candidates.py"),
                 "--qwen-response",str(relation_response),
                 "--qwen-freeze",str(relation_response.with_suffix(relation_response.suffix+".freeze.json")),
                 "--base-qwen",str(asset_root/"model_outputs"/"qwen"),
                 "--base-sam3",str(asset_root/"model_outputs"/"sam3"),
                 "--geometry",str(asset_root/"model_outputs"/"reconstruction_retry"/"geometry.npz"),
-                "--room-frame",str(room_frame),"--scale-estimate",str(args.recall_scale_estimate),
-                "--camera-poses",str(camera_poses),"--image-list",str(project_root/"inference_image_list.csv"),
+                "--room-frame",str(recall_room_frame),"--scale-estimate",str(args.recall_scale_estimate),
+                "--camera-poses",str(recall_camera_poses),"--image-list",str(project_root/"inference_image_list.csv"),
                 "--blind-root",str(project_root/"blind_input"),"--base-prediction",str(run_root/"predictions_v2_5.json"),
                 "--base-associations",str(run_root/"instance_associations.json"),
                 "--base-freeze",str(run_root/"FINAL_PREDICTIONS_FROZEN.json"),
