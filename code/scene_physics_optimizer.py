@@ -154,7 +154,8 @@ def _relations_for_solve(request: dict, scene_relations: dict, qwen_response: di
         for rel in qwen_relations:
             for view_id in rel.get("supporting_views",[]):
                 view=per_view.get(view_id)
-                if view and view.get("status")=="done":groups.append(_source_group(view))
+                if view and view.get("status") in {"done","recovered_from_generation_log"}:
+                    groups.append(_source_group(view))
     # Geometry-generated candidates alone do not create solver constraints.
     return user_relations+qwen_relations,qwen_relations,sorted(set(groups))
 

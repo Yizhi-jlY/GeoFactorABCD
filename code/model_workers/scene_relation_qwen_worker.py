@@ -168,7 +168,10 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
             response=model.ask_json(PROMPT+"\nVIEW CONTEXT:\n"+json.dumps(prompt_context,ensure_ascii=False),images=[image])
             rels=[_validate_row(r,known,view_id,obs_by_obj) for r in response.get("relations",[])]
             rels=[r for r in rels if r is not None]
-            for relation in rels:relation["confidence_mean"]=relation["confidence"]
+            source_group=image_row.get("source_video") or view_id
+            for relation in rels:
+                relation["confidence_mean"]=relation["confidence"]
+                relation["source_group"]=source_group
             vis=[]
             for item in response.get("object_visibility",[]):
                 oid=item.get("physical_object_id")
@@ -198,7 +201,7 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
                     "confidence":conf,"visual_description":str(item.get("visual_description",""))[:240],
                     "visibility":item.get("visibility"),"view_id":view_id,
                     "status":"unassociated_detection_proposal_review_only"})
-            per_view.append({"view_id":view_id,"source_group":image_row.get("source_video") or view_id,
+            per_view.append({"view_id":view_id,"source_group":source_group,
                 "source_kind":image_row.get("source_kind"),"relations":rels,"object_visibility":vis,
                 "missed_instance_candidates":missed,"input_sha256":_sha256(image_path),"status":"done"})
         except Exception as exc:

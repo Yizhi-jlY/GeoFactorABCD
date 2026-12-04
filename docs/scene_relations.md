@@ -77,6 +77,17 @@ reuses cached VGGT world points, reruns instance association, and appends only
 new object IDs whose observation IDs do not overlap the frozen objects. New
 single-view objects stay marked low-confidence candidates.
 
+If model generations completed and were logged but a later response-aggregation
+step failed, `code/recover_qwen_relations_from_log.py` can reconstruct the
+structured response from the saved per-view Qwen log without loading or calling
+the model again. It creates a new response freeze and leaves the failed attempt
+log intact.
+
+After any new physics candidate freeze, `code/prepare_candidate_evaluator_input.py`
+packages its prediction-only CSV/JSON files into a separate standard V2.5 freeze.
+Only then may the independent evaluator be run with its sealed root. The helper
+never opens sealed data; evaluation output stays separate from inference inputs.
+
 Run the end-to-end relation layer on an existing frozen V2.5 run:
 
 ```powershell
