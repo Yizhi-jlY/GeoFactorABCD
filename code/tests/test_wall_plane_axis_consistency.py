@@ -17,6 +17,25 @@ from annotate_projected_dimensions import _plane_corners, _plane_edge_axes
 
 
 class WallPlaneAxisConsistencyTests(unittest.TestCase):
+    def test_extent_confidence_and_scope_are_separate_without_changing_length(self):
+        obj={"physical_object_id":"R01_cabinet_volume_test","room_id":"R01","name":"cabinet",
+             "category":"cabinet","geometry_model":"observed_surface_obb","center":[0.0,0.0,0.0],
+             "local_axes":{"L":[1.0,0.0],"W":[0.0,1.0],"H":[0.0,0.0,1.0]},
+             "dimensions":{"L":{"observed_extent_relative":.5,"confidence":.98},
+                           "W":{"observed_extent_relative":.2,"confidence":.9},
+                           "H":{"observed_extent_relative":.3,"confidence":.95}},
+             "observed_extent":{"L":.5,"W":.2,"H":.3},"observed_views":8,
+             "truncated_observation_fraction":.5,"qwen_full_visibility_fraction":.9,
+             "extent_fusion_view_count":{"L":4,"W":4,"H":4},
+             "extent_fusion_view_spread95":{"L":[.48,.52],"W":[.18,.22],"H":[.28,.32]}}
+        route={"estimated_m_per_unit":2.0,"ci95":None,"route":"test","status":"estimated",
+               "confidence":"low","supporting_anchors":["test_anchor"]}
+        result=scale_all_edges([obj],route)["objects"][0]
+        self.assertAlmostEqual(result["estimated_dimensions_m"]["L"],1.0,delta=1e-12)
+        self.assertGreater(result["dimension_confidence"]["L"],.98)
+        self.assertLess(result["dimension_scope_confidence"]["L"],.5)
+        self.assertAlmostEqual(result["dimension_scope_confidence"]["L"],.475,delta=1e-12)
+
     def test_legacy_swapped_basis_is_normalized_before_metric_segments(self):
         obj={
             "physical_object_id":"R01_cabinet_bookcase_test",

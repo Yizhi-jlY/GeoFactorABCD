@@ -137,7 +137,8 @@ def _attach_metric_fields(case_root: Path, run_root: Path) -> Path:
         for key in ("relative_dimensions", "estimated_dimensions_m", "estimated_dimensions_interval95_m",
                     "uncertainty", "scale_source", "scale_status", "scale_confidence",
                     "identifiability", "supporting_anchors", "metric_label_status", "axis_segments",
-                    "local_axes", "wall_plane_axis_mapping"):
+                    "local_axes", "wall_plane_axis_mapping", "dimension_confidence",
+                    "dimension_scope_confidence", "dimension_confidence_components"):
             if key in rec:
                 obj[key] = copy.deepcopy(rec[key])
         merged["objects"].append(obj)

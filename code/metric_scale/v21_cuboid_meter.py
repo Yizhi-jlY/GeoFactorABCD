@@ -16,7 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-from geometry_core import wall_plane_lwh_mapping
+from geometry_core import wall_plane_lwh_mapping, evidence_adjusted_axis_confidence
 
 from metric_scale.common import environment_record, read_json, sha256_file, write_json
 from metric_scale.v22_length_anchor import solve_room_length
@@ -74,6 +74,7 @@ def required_room_anchors(route_name: str) -> tuple[str, ...]:
 def _csv(path: Path, rows: list[dict[str, Any]]) -> None:
     fields = ["physical_object_id", "room_id", "room_type", "category", "name", "L", "W", "H",
               "L_relative", "W_relative", "H_relative", "L_confidence", "W_confidence", "H_confidence",
+              "L_scope_confidence", "W_scope_confidence", "H_scope_confidence",
               "L_uncertainty_m", "W_uncertainty_m", "H_uncertainty_m",
               "scale_source", "scale_confidence", "geometry_model", "surface_completeness"]
     with path.open("w", newline="", encoding="utf-8-sig") as stream:
@@ -87,6 +88,7 @@ def _csv(path: Path, rows: list[dict[str, Any]]) -> None:
                 row[axis] = item["estimated_dimensions_m"].get(axis)
                 row[f"{axis}_relative"] = rel.get("value") if rel else None
                 row[f"{axis}_confidence"] = rel.get("confidence") if rel else None
+                row[f"{axis}_scope_confidence"] = rel.get("scope_confidence") if rel else None
                 row[f"{axis}_uncertainty_m"] = item["uncertainty"].get(axis, {}).get("geometry_sigma_m_at_candidate_scale")
             writer.writerow(row)
 
@@ -203,6 +205,9 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
         estimate: dict[str, float | None] = {}
         uncertainty: dict[str, Any] = {}
         intervals: dict[str, Any] = {}
+        dimension_confidence: dict[str, float | None] = {}
+        dimension_scope_confidence: dict[str, float | None] = {}
+        dimension_confidence_components: dict[str, Any] = {}
         for axis in "LWH":
             rel, source_field = _relative_edge(obj, axis)
             dim = (obj.get("dimensions") or {}).get(axis) or {}
@@ -210,6 +215,9 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
                 relative[axis] = None
                 estimate[axis] = None
                 intervals[axis] = None
+                dimension_confidence[axis] = None
+                dimension_scope_confidence[axis] = None
+                dimension_confidence_components[axis] = None
                 uncertainty[axis] = {"geometry_sigma_vggt_units": dim.get("uncertainty"),
                                      "scale_ci95": route.get("ci95"),
                                      "combined_interval_95_m": None,
@@ -217,8 +225,20 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
                 continue
             counts[axis] += 1
             value_m = rel * scale if scale is not None else None
+            fusion_counts=obj.get("extent_fusion_view_count") or {}
+            fusion_spread=obj.get("extent_fusion_view_spread95") or {}
+            confidence_audit=evidence_adjusted_axis_confidence(
+                dim.get("confidence"),rel,obj.get("observed_views"),
+                obj.get("truncated_observation_fraction"),
+                obj.get("qwen_full_visibility_fraction"),
+                fusion_counts.get(axis),fusion_spread.get(axis))
+            dimension_confidence[axis]=confidence_audit["score"]
+            dimension_scope_confidence[axis]=confidence_audit["scope_confidence"]
+            dimension_confidence_components[axis]=confidence_audit["components"]
             relative[axis] = {"value": rel, "unit": "VGGT units", "source_field": source_field,
-                              "confidence": dim.get("confidence"),
+                              "confidence": confidence_audit["score"],
+                              "scope_confidence":confidence_audit["scope_confidence"],
+                              "confidence_components":confidence_audit["components"],
                               "uncertainty": dim.get("uncertainty"),
                               "identifiability_v21": dim.get("identifiability")}
             estimate[axis] = value_m
@@ -259,6 +279,9 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
                 segments.append(line)
         out["relative_dimensions"] = {axis: (relative[axis]["value"] if relative[axis] else None) for axis in "LWH"}
         out["estimated_dimensions_m"] = estimate
+        out["dimension_confidence"] = dimension_confidence
+        out["dimension_scope_confidence"] = dimension_scope_confidence
+        out["dimension_confidence_components"] = dimension_confidence_components
         out["scale_source"] = route.get("status")
         out["scale_confidence"] = route.get("confidence", "low")
         out["metric_label_status"] = "approximate_estimated_not_measured" if scale is not None else "relative_only"
@@ -269,6 +292,9 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
                                "category": obj.get("category"), "name": obj.get("name"),
                                "relative_dimensions": relative,
                                "estimated_dimensions_m": estimate,
+                               "dimension_confidence":dimension_confidence,
+                               "dimension_scope_confidence":dimension_scope_confidence,
+                               "dimension_confidence_components":dimension_confidence_components,
                                "estimated_dimensions_interval95_m": intervals,
                                "uncertainty": uncertainty,
                                "scale_source": route.get("route"),
@@ -287,6 +313,7 @@ def scale_all_edges(objects: list[dict[str, Any]], route: dict[str, Any]) -> tup
     metric_doc = {"schema_version": "1.0", "module": "V2.1 cuboid edge metre conversion",
                   "scale_m_per_vggt_unit": scale, "scale_ci95": route.get("ci95"),
                   "scale_confidence": route.get("confidence", "low"),
+                  "geometry_confidence_method":"observed-extent confidence combines fit stability with positive complete-view consensus; dimension scope completeness and low metric-scale confidence are separate",
                   "metric_labels_enabled": False, "objects": metric_records,
                   "relative_edges_by_axis": counts, "scaled_edges_by_axis": counts,
                   "used_ground_truth": False}
@@ -435,6 +462,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         "protocol_id": (f"standalone_v25_corrected_geometry_edge_meter_{args.route}" if derived_geometry
                         else f"standalone_v21_edge_meter_{args.route}"),
         "geometry_input_mode":route["geometry_input_mode"],
+        "dimension_confidence_method":"observed-extent evidence can rise with consistent complete-view support; scope and metric-scale confidence are separate",
         "units": "metres estimated (approximate; low-confidence room anchor)",
         "scale_status": route.get("status"), "scale": scale, "scale_ci95": route.get("ci95"),
         "scale_confidence": route.get("confidence"), "metric_labels_enabled": False,
@@ -453,6 +481,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     write_json(run_root / "scale_application_audit.json", {
         "formula": "estimated_edge_m = s * V2.1 observed_extent_relative (all non-null L/W/H edges)",
         "route": args.route, "scale_m_per_vggt_unit": scale,
+        "dimension_confidence_method":"observed-extent evidence score; scope and metric-scale confidence are reported separately",
         "room_length_input_m": room_config.get("room_length", {}).get("value_m"),
         "room_width_input_m": room_config.get("room_width", {}).get("value_m"),
         "room_width_input_source": room_config.get("room_width", {}).get("source"),
@@ -483,10 +512,17 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                   for path, role in ((anchor_path, "V2.5 versioned room-length/room-width config"),
                                      (wall_path, "copied V2.2 wall-pair method settings"),
                                      (length_path, "user-corrected V2.2 room-length settings"))])
+    confidence_manifest_path=v21/"dimension_confidence_manifest.json"
+    confidence_manifest_sha256=None
+    if confidence_manifest_path.is_file():
+        confidence_manifest_sha256=sha256_file(confidence_manifest_path)
+        files.append({"path":str(confidence_manifest_path),"role":"dimension confidence method and code provenance",
+                      "bytes":confidence_manifest_path.stat().st_size,"sha256":confidence_manifest_sha256})
     input_manifest = {"schema_version": "1.0", "route": args.route,
                       "files": files,
                       "geometry_input_mode":"category_corrected_reprocess_from_frozen_model_outputs" if derived_geometry else "original_v21_frozen_geometry",
                       "source_v21_freeze_sha256":source_v21_freeze_sha256,
+                      "dimension_confidence_manifest_sha256":confidence_manifest_sha256,
                       "data_isolation": {"furniture_measurements_read": False,
                                          "furniture_measurement_photos_read": False,
                                          "sealed_ground_truth_read_in_inference": False,

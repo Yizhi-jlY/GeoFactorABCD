@@ -12,7 +12,8 @@ from geometry_core import (camera_to_world, estimate_floor_frame, estimate_globa
                            intrinsics_network_to_original, pad_transform, project,
                            reprojection_audit, robust_obb, transform_points_world_to_room,
                            wall_plane_lwh_mapping, geometry_model_for_category,
-                           fuse_per_view_extents, world_to_camera)
+                           fuse_per_view_extents, evidence_adjusted_axis_confidence,
+                           world_to_camera)
 from merge_vggt_chunks import fit_similarity_ransac
 from build_scene_geometry import _fundamental_from_poses
 
@@ -133,6 +134,17 @@ class GeometryCoreTests(unittest.TestCase):
                                      axes,{"L":8.0,"W":.4,"H":.5},min_views=3,seed=9)
         self.assertEqual(sparse["extents"]["L"],8.0)
         self.assertEqual(sparse["method_by_axis"]["L"],"pooled_visible_surface_fallback_insufficient_complete_views")
+
+    def test_observed_extent_confidence_grows_with_consistent_views_and_scope_stays_separate(self):
+        cabinet=evidence_adjusted_axis_confidence(.98,.633,9,.556,.889,4,[.415,.644])
+        self.assertGreater(cabinet["score"],.98)
+        self.assertLess(cabinet["scope_confidence"],.5)
+        self.assertAlmostEqual(cabinet["scope_confidence"],(4/9)*(.5+.5*.889),delta=1e-12)
+        monitor=evidence_adjusted_axis_confidence(.946,.212,11,.091,.909,10,[.190,.236])
+        self.assertGreater(monitor["score"],.946)
+        whiteboard=evidence_adjusted_axis_confidence(.656,.397,7,1.0,1.0,None,None)
+        self.assertEqual(whiteboard["score"],.656)
+        self.assertEqual(whiteboard["scope_confidence"],0.0)
 
     def test_chunk_similarity_alignment_rejects_outliers(self):
         rng = np.random.default_rng(12)

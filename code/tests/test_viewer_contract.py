@@ -30,6 +30,10 @@ class ViewerContractTests(unittest.TestCase):
         self.assertNotIn("XMLHttpRequest",runtime)
         self.assertIn("uVertical",runtime)
         self.assertIn("basis_u?.[2]",runtime)
+        self.assertIn("dimension_confidence",runtime)
+        self.assertIn("dimension_scope_confidence",runtime)
+        self.assertIn("几何${Math.round",runtime)
+        self.assertIn("可用视角${Math.round",runtime)
 
 
 if __name__=="__main__":unittest.main()

@@ -203,10 +203,14 @@ function drawSceneLabels(mvp) {
       for(const [axis,pair] of Object.entries(pairs)){
         const info=(o.dimensions||{})[axis]||{},metricValue=(o.estimated_dimensions_m||{})[axis];
         const hasMetric=metricValue!=null&&Number.isFinite(Number(metricValue));
+        const geometryConfidence=(o.dimension_confidence||{})[axis],scopeConfidence=(o.dimension_scope_confidence||{})[axis];
         const value=hasMetric?Number(metricValue):(info.value!=null?Number(info.value):(o.observed_extent||{})[axis]);
         if(value==null)continue;
         const mid=mul(add(corners[pair[0]],corners[pair[1]]),.5),s=projectToScreen(mid,mvp);if(!s)continue;
-        const label=hasMetric?`${axis} ≈ ${value.toFixed(2)} m · 低置信`: `${axis} ${Number(value).toFixed(2)} ${info.unit||'relative'}`;const tw=ctx.measureText(label).width;
+        const geometryLabel=geometryConfidence==null?'几何?':`几何${Math.round(Number(geometryConfidence)*100)}%`;
+        const scopeLabel=scopeConfidence==null?'可用视角?':`可用视角${Math.round(Number(scopeConfidence)*100)}%`;
+        const label=hasMetric?`${axis} ≈ ${value.toFixed(2)} m · ${geometryLabel} · ${scopeLabel} · 米制低置信`:
+          `${axis} ${Number(value).toFixed(2)} ${info.unit||'relative'} · ${geometryLabel} · ${scopeLabel}`;const tw=ctx.measureText(label).width;
         ctx.fillStyle='#0b1119df';ctx.fillRect(s[0]-3,s[1]-14,tw+8,18);ctx.fillStyle=palette[axis];ctx.fillText(label,s[0]+1,s[1]);
       }
     }

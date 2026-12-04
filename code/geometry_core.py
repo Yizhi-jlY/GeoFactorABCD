@@ -88,6 +88,73 @@ def fuse_per_view_extents(view_points: list[np.ndarray], axes: dict[str, Any],
     return out
 
 
+def evidence_adjusted_axis_confidence(base_confidence: Any, extent_value: float | None,
+                                      observed_views: int | None,
+                                      truncated_observation_fraction: float | None = None,
+                                      full_visibility_fraction: float | None = None,
+                                      complete_view_count: int | None = None,
+                                      view_spread95: list[float] | None = None) -> dict:
+    """Return observed-extent evidence confidence and a separate scope score.
+
+    Repeated, consistent complete views can raise confidence in the observed
+    extent. Truncation/visibility affects the separate scope score, so a stable
+    partial surface is not mislabeled as a complete object dimension. Neither
+    score is a calibrated probability; metric-scale confidence remains separate.
+    """
+    def bounded(value: Any, default: float) -> float:
+        try:
+            x=float(value)
+        except (TypeError,ValueError):
+            return default
+        return float(np.clip(x,0.0,1.0)) if np.isfinite(x) else default
+
+    base=bounded(base_confidence,0.0)
+    try:n_views=max(0,int(observed_views)) if observed_views is not None else None
+    except (TypeError,ValueError):n_views=None
+    n_complete=None
+    try:n_complete=max(0,int(complete_view_count)) if complete_view_count is not None else None
+    except (TypeError,ValueError):n_complete=None
+    trunc=bounded(truncated_observation_fraction,0.0)
+    full=bounded(full_visibility_fraction,1.0)
+    if n_complete is not None and n_views and n_views>0:
+        view_coverage=min(1.0,n_complete/n_views)*(0.5+0.5*full)
+        independent_view_support=min(1.0,n_complete/3.0)
+        coverage_source="complete_full_untruncated_views"
+    elif n_views is not None and (truncated_observation_fraction is not None or full_visibility_fraction is not None):
+        view_coverage=(1.0-trunc)*(0.5+0.5*full)*min(1.0,n_views/3.0)
+        independent_view_support=0.0
+        coverage_source="visibility_and_truncation_fallback_no_extent_consensus"
+    else:
+        view_coverage=1.0
+        independent_view_support=0.0
+        coverage_source="coverage_unavailable_neutral_fallback"
+    consistency=1.0
+    consistency_available=False
+    try:
+        lo,hi=float(view_spread95[0]),float(view_spread95[1])
+        extent=float(extent_value) if extent_value is not None else None
+        if extent is not None and np.isfinite(extent) and extent>1e-12 and np.isfinite([lo,hi]).all() and hi>=lo:
+            consistency=1.0/(1.0+(hi-lo)/extent)
+            consistency_available=True
+    except (TypeError,ValueError,IndexError):
+        pass
+    consensus_support=float(np.clip(independent_view_support*consistency,0.0,1.0))
+    # Noisy-OR combines independent evidence sources without calling the result
+    # a probability. The separate scope score carries partial/truncated coverage.
+    score=float(np.clip(1.0-(1.0-base)*(1.0-consensus_support),0.0,1.0))
+    return {"score":score,"scope_confidence":float(np.clip(view_coverage,0.0,1.0)),
+            "components":{"base_fit_stability":base,
+            "view_coverage":float(view_coverage),"view_coverage_source":coverage_source,
+            "independent_view_support":float(independent_view_support),
+            "consensus_support":consensus_support,
+            "complete_view_count":n_complete,"observed_view_count":n_views,
+            "truncated_observation_fraction":trunc,
+            "qwen_full_visibility_fraction":full,
+            "cross_view_consistency":float(consistency),
+            "cross_view_consistency_available":consistency_available,
+            "interpretation":"observed-extent evidence score; not a calibrated probability; scope completeness and metric-scale confidence are separate"}}
+
+
 @dataclass(frozen=True)
 class PadTransform:
     original_width: int

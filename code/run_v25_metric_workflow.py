@@ -124,7 +124,8 @@ def _merge_viewer_prediction(run_root: Path) -> Path:
         for key in ("relative_dimensions", "estimated_dimensions_m", "estimated_dimensions_interval95_m",
                     "uncertainty", "scale_source", "scale_status", "scale_confidence",
                     "identifiability", "supporting_anchors", "metric_label_status", "axis_segments",
-                    "local_axes", "wall_plane_axis_mapping"):
+                    "local_axes", "wall_plane_axis_mapping", "dimension_confidence",
+                    "dimension_scope_confidence", "dimension_confidence_components"):
             if key in record:
                 item[key] = copy.deepcopy(record[key])
         merged["objects"].append(item)
@@ -155,6 +156,7 @@ def _write_run_report(run_root: Path, route_run: dict[str, Any], freeze_doc: dic
         f"- Freeze SHA-256: `{_sha256(run_root / 'FINAL_PREDICTIONS_FROZEN.json')}`",
         f"- Viewer: `{viewer_manifest['viewer']}` ({viewer_manifest['viewer_bytes']} bytes)",
         geometry_line,
+        "- Per-axis geometry confidence is an evidence score; view-scope coverage and room-scale confidence are shown separately, and the confidence score is not a calibrated probability.",
         "- Room anchors are explicit local calibration inputs recorded in the route config; no office-specific dimensions are embedded in this source release.",
         "- No office furniture measurements or sealed evaluator values were used during inference.",
         "- Run the independent evaluator only after this freeze; do not use its results to tune the route.",
