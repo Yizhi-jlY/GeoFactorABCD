@@ -38,36 +38,66 @@ latter also requires `support_object_id`. `occluder_object_id` is optional and
 requires a multi-view occlusion candidate. A configured relation can only create
 a separate dimension candidate; it cannot overwrite the base prediction.
 
-## Optional Qwen interface
+## Qwen review plus physical optimization
 
 Each run writes `scene_relation_reasoner_request.json` with object IDs, observed
 geometry, views, candidate relations, unit conventions, and a JSON response
-contract. No model is called by this step. A Qwen/VLM provider can consume that
-request and produce relation and pose-correction proposals.
+contract. `code/model_workers/scene_relation_qwen_worker.py` asks the local
+Qwen3-VL model to review each image with the existing object boxes overlaid. It
+returns qualitative relations, hidden-part/visibility evidence, and separate
+2D missed-instance proposals. It does not return object dimensions, world
+coordinates, or yaw values. The worker uses the local model and the shared GPU
+lock; it requires the configured free-VRAM threshold before loading weights.
 
-`code/scene_relation_reasoner.py` validates those proposals against known object
-IDs, view observation IDs, and relation IDs. `make_candidate` combines repeated
-pose proposals by confidence-weighted medians, caps translation and yaw deltas
-using explicit CLI limits, and writes candidate centers and orientations into a
-separate copy. It never writes metric measurements or changes the frozen input.
+`code/scene_relation_reasoner.py` validates object/view/evidence IDs and rejects
+Qwen responses that contain numeric pose or dimension corrections. Repeated
+relations must be supported by multiple views and independent source groups
+before they enter the geometry solve. The model's confidence is retained as
+metadata, not treated as a calibrated probability.
 
-Example after a model provider has created `qwen_response.json`:
+`code/scene_physics_optimizer.py` computes numerical candidates with a robust
+least-squares objective over centers and yaw. It uses V2.5 pose/box estimates as
+priors and relation factors for support/resting contact, touching/adjacency,
+parallel/perpendicular orientation, vertical order, and camera-space occlusion
+order. In compact form, the solve minimizes robust prior residuals
+`rho(||c-c0||/sigma_c, wrap_pi(yaw-yaw0)/sigma_yaw)` plus support, contact,
+orientation and camera-depth residuals. Dimensions remain fixed except when a
+confirmed support surface exposes a missing vertical segment. A support
+completion extends the box to the plane and moves its center so the observed top
+stays fixed. Translation and rotation use explicit trust-region limits.
+Held-out source groups provide a relation guard; without independent guard
+evidence, the result remains an unpromoted candidate.
+
+Qwen's missed-instance proposals remain 2D proposals until SAM3 produces a mask
+and the V2.5 geometry/instance-association path assigns a consistent 3D object.
+The worker never inserts a one-view proposal directly into the frozen 3D scene.
+`code/promote_missed_instance_candidates.py` implements this isolated path: it
+copies per-view Qwen/SAM inputs, generates SAM3 masks only for affected views,
+reuses cached VGGT world points, reruns instance association, and appends only
+new object IDs whose observation IDs do not overlap the frozen objects. New
+single-view objects stay marked low-confidence candidates.
+
+Run the end-to-end relation layer on an existing frozen V2.5 run:
 
 ```powershell
-python code/scene_relation_reasoner.py `
-  --request <run>/scene_relation_reasoner_request.json `
-  --response qwen_response.json `
-  --base-prediction <run>/predictions_v2_5.json `
-  --base-freeze <run>/FINAL_PREDICTIONS_FROZEN.json `
-  --out pose_candidate.json `
-  --max-translation-vggt-units <reviewed-limit> `
-  --max-yaw-deg <reviewed-limit>
+python code/run_scene_interaction_pipeline.py `
+  --run-root <frozen-v2.5-run> `
+  --project-root <room-artifact-root> `
+  --relation-config <qualitative-relations.json> `
+  --physics-config config/scene_physics_optimizer.json `
+  --out <new-output-directory> `
+  --run-qwen
 ```
 
-The limits must be chosen and recorded for each experiment; they are not silently
-inferred from a furniture measurement. Any corrected result stays a candidate
-until independently reviewed, frozen, and evaluated under the existing data
-separation rules.
+To include 3D reconstruction proposals for missed 2D items, also supply
+`--run-object-recall --recall-assets-root <base-inference-run> `
+`--recall-scale-estimate <scale-estimate.json>`. `--sam-python` can point to the
+SAM3 environment; `--sam-wait-hours` can queue the isolated candidate stage under
+the shared GPU admission policy.
+
+The optimizer records its config and relation guard losses. It does not use
+office furniture measurements to set limits. Both Qwen and geometry outputs
+remain in separate frozen artifacts; neither writes the V2.5 base predictions.
 
 ## Running the relation layer
 

@@ -171,6 +171,7 @@ def _candidate_for_support(object_id:str,anchor:dict,objects:dict[str,dict],
     top=float(center[2])+0.5*float(extent)
     height=max(0.0,top-floor_z)
     hidden=max(0.0,bottom-floor_z)
+    candidate_center_z=0.5*(top+floor_z)
     scale=scale_route.get("estimated_m_per_unit")
     scale=float(scale) if scale is not None and float(scale)>0 else None
     required_occluder=anchor.get("occluder_object_id")
@@ -219,6 +220,8 @@ def _candidate_for_support(object_id:str,anchor:dict,objects:dict[str,dict],
             "support_z_vggt_units":floor_z,
             "observed_h_span_vggt_units":float(extent),
             "observed_bottom_z_vggt_units":bottom,"observed_top_z_vggt_units":top,
+            "candidate_center_z_vggt_units":candidate_center_z,
+            "center_z_delta_vggt_units":candidate_center_z-float(center[2]),
             "hidden_lower_extent_candidate_vggt_units":hidden,
             "support_to_top_height_candidate_vggt_units":height,
             "current_observed_extent_H_m":current,
@@ -332,9 +335,31 @@ def generate(run_root:Path,relation_config_path:Path,project_root:Path,
         obj["scene_relation_completeness"]=completeness_by_id.get(obj.get("physical_object_id"),{})
         cand=candidate_by_id.get(obj.get("physical_object_id"))
         if cand:
+            obj["interaction_base_geometry"]={"center_vggt_units":copy.deepcopy(obj.get("center")),
+                "observed_extent_vggt_units":copy.deepcopy(obj.get("observed_extent")),
+                "estimated_dimensions_m":copy.deepcopy(obj.get("estimated_dimensions_m",{}))}
             obj["interaction_base_estimated_dimensions_m"]=copy.deepcopy(obj.get("estimated_dimensions_m",{}))
             candidate_height=cand.get("support_to_top_height_candidate_m")
+            candidate_extent=float(cand["support_to_top_height_candidate_vggt_units"])
+            candidate_center=list(obj["center"])
+            candidate_center[2]=float(cand["candidate_center_z_vggt_units"])
+            obj["center"]=candidate_center
+            obj["center_x"],obj["center_y"],obj["center_z"]=candidate_center
+            obj.setdefault("observed_extent",{})["H"]=candidate_extent
+            obj.setdefault("dimensions",{}).setdefault("H",{})["observed_extent_relative"]=candidate_extent
+            if isinstance(obj.get("relative_dimensions"),dict) and isinstance(obj["relative_dimensions"].get("H"),dict):
+                obj["relative_dimensions"]["H"]["value"]=candidate_extent
+                obj["relative_dimensions"]["H"]["unit"]="VGGT units"
+            for segment in obj.get("axis_segments",[]):
+                if segment.get("axis")=="H":
+                    a,b=segment.get("relative_endpoints_vggt_units",[None,None])
+                    if isinstance(a,list) and isinstance(b,list) and len(a)==3 and len(b)==3:
+                        a=list(a);b=list(b);a[2]=float(cand["support_z_vggt_units"]);b[2]=float(cand["observed_top_z_vggt_units"])
+                        segment["relative_endpoints_vggt_units"]=[a,b]
+                        segment["relative_length_vggt_units"]=candidate_extent
+                        if candidate_height is not None:segment["estimated_length_m"]=candidate_height
             obj["interaction_adjusted_dimensions_m_candidate"]={"H":candidate_height}
+            obj["interaction_adjusted_center_vggt_units_candidate"]=candidate_center
             # Only the separate candidate Viewer uses this replacement. The
             # original run directory and its frozen prediction are untouched.
             if candidate_height is not None:
@@ -363,9 +388,10 @@ def generate(run_root:Path,relation_config_path:Path,project_root:Path,
         "base_prediction_freeze_sha256":base_sha,"objects":reasoner_objects,
         "observed_relations":relation_doc.get("relations",[]),"dimension_completion_candidates":candidates,
         "dimension_completeness":completeness,
-        "response_contract":{"relations":[{"subject_object_id":"existing object ID","relation":"occluded_by|supported_by|rests_on|touching|adjacent_to|parallel_to|perpendicular_to|in_front_of|behind|above|below|inside|contains","object_id":"existing object ID or room_floor","confidence":"0..1","evidence_observation_ids":["IDs from objects[].source_observation_ids"],"rationale":"short text"}],
-            "correction_candidates":[{"physical_object_id":"existing object ID","delta_center_vggt_units":[0,0,0],"delta_yaw_rad":0,"confidence":"0..1","evidence_observation_ids":["IDs from objects[].source_observation_ids"],"constraint_ids":["relation evidence IDs"],"rationale":"short text"}]},
-        "guardrails":["Never modify the frozen base predictions.","Return proposals only; do not present estimated dimensions as measurements.","Do not invent object IDs, observations, room dimensions, or furniture dimensions.","Every numeric correction must cite existing observation and relation evidence.","Corrections require a separate deterministic geometry validator/optimizer and separate freeze before independent evaluation."],
+        "response_contract":{"relations":[{"subject_object_id":"existing object ID","relation":"occluded_by|supported_by|rests_on|touching|adjacent_to|parallel_to|perpendicular_to|in_front_of|behind|above|below|inside|contains","object_id":"existing object ID or room_floor","confidence":"0..1","evidence_observation_ids":["IDs from objects[].source_observation_ids"],"rationale":"short visual cue"}],
+            "object_visibility":[{"physical_object_id":"existing object ID","state":"full|partial|occluded|unknown","hidden_part":"top|bottom|left|right|back|none|unknown"}],
+            "missed_instance_candidates":[{"category":"allowed category","bbox_2d":[0,0,0,0],"confidence":"0..1","visual_description":"short text"}]},
+        "guardrails":["Never modify the frozen base predictions.","Qwen may report semantic relations, visibility and missed 2D detection candidates; it must not output metric dimensions or 3D pose numbers.","Do not invent object IDs, observations, room dimensions, or furniture dimensions.","Only the physical geometry optimizer may compute numeric position, orientation and box corrections; every proposal remains a separate candidate."],
         "ground_truth_used":False}
     (output_dir/"scene_relation_reasoner_request.json").write_text(json.dumps(reasoner_request,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     candidate_prediction_path=output_dir/"predictions_v2_5_interaction_candidate.json"
@@ -374,7 +400,7 @@ def generate(run_root:Path,relation_config_path:Path,project_root:Path,
     viewer_path=output_dir/"viewer_v25_interaction_candidate.html"
     viewer_manifest_path=output_dir/"viewer_v25_interaction_candidate_manifest.json"
     viewer_manifest=build_viewer(viewer_path,viewer_manifest_path,candidate_prediction_path,project_root)
-    banner='<aside style="position:sticky;top:64px;z-index:20;margin:10px;padding:12px 16px;border:1px solid #d29b39;border-radius:10px;background:#332710;color:#ffe2a0;font:600 14px/1.5 system-ui">物体关系与交互候选视图：图中仅已配置并通过关系证据门控的尺寸/姿态候选使用关系补全；其他物体保留 V2.5 基线。所有候选未写回基线，米制尺度置信度仍按原结果显示。</aside>'
+    banner='<aside style="position:sticky;top:64px;z-index:20;margin:10px;padding:12px 16px;border:1px solid #d29b39;border-radius:10px;background:#332710;color:#ffe2a0;font:600 14px/1.5 system-ui">物体关系与交互候选视图：3D 框显示已通过关系证据门控的候选尺寸及中心位置；二维照片投影仍对应 V2.5 基线。其他对象保留基线。候选未写回冻结预测，米制尺度置信度仍按原结果显示。</aside>'
     viewer_html=viewer_path.read_text(encoding="utf-8").replace("<body>","<body>"+banner,1)
     viewer_path.write_text(viewer_html,encoding="utf-8")
     viewer_manifest["viewer_sha256"]=_sha256(viewer_path)
@@ -382,12 +408,15 @@ def generate(run_root:Path,relation_config_path:Path,project_root:Path,
     freeze_files=[output_dir/name for name in ("scene_relations.json","interaction_dimension_candidates.json","dimension_completeness.json","scene_relation_reasoner_request.json",
                    "predictions_v2_5_interaction_candidate.json","viewer_v25_interaction_candidate.html",
                    "viewer_v25_interaction_candidate_manifest.json")]
+    source_code_paths={"scene_relations.py":Path(__file__).resolve(),
+                       "scene_relation_reasoner.py":Path(__file__).resolve().with_name("scene_relation_reasoner.py"),
+                       "scene_physics_optimizer.py":Path(__file__).resolve().with_name("scene_physics_optimizer.py"),
+                       "scene_relation_qwen_worker.py":Path(__file__).resolve().parent/"model_workers"/"scene_relation_qwen_worker.py"}
     manifest={"freeze_schema":"GeoFactor OfficeBlind V2.5 interaction candidate freeze v1",
         "frozen_at_utc":"2026-12-04","base_prediction_freeze_sha256":base_sha,
         "relation_config_sha256":_sha256(relation_config_path) if relation_config_path.is_file() else None,
         "source_input_sha256":source_hashes,
-        "source_code_sha256":{"scene_relations.py":_sha256(Path(__file__).resolve()),
-                               "scene_relation_reasoner.py":_sha256(Path(__file__).resolve().with_name("scene_relation_reasoner.py"))},
+        "source_code_sha256":{name:_sha256(path) for name,path in source_code_paths.items() if path.is_file()},
         "ground_truth_used":False,"candidate_dimensions_promoted_to_base_predictions":False,
         "files":[{"path":p.name,"bytes":p.stat().st_size,"sha256":_sha256(p)} for p in freeze_files],
         "relation_count":len(relation_doc.get("relations",[])),"dimension_candidate_count":len(candidates),
