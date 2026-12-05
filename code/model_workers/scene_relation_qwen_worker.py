@@ -43,8 +43,6 @@ Return JSON only:
 {"relations":[{"subject_object_id":"ID","relation":"one allowed relation",
 "object_id":"another ID or room_floor","confidence":0.0,
 "rationale":"short visual cue"}],
-"object_classifications":[{"physical_object_id":"ID","category":"allowed category",
-"subtype":"visually supported subtype","confidence":0.0,"rationale":"visible cues"}],
 "object_visibility":[{"physical_object_id":"ID","state":"full|partial|occluded|unknown",
 "hidden_part":"top|bottom|left|right|back|none|unknown"}],
 "missed_instance_candidates":[{"category":"allowed category","bbox_2d":[x0,y0,x1,y1],
@@ -53,8 +51,6 @@ Return JSON only:
 Allowed relations: """ + ", ".join(sorted(RELATIONS)) + """.
 Rules:
 - Use only the supplied IDs; never create a new object ID.
-- Classify each listed object from its visible appearance; use category=other or low confidence if unclear.
-- Do not infer size, dimensions, or subtype solely from VGGT extents.
 - A front/back or occlusion claim must be visually clear in this image.
 - supported_by room_floor means the object's bottom visibly reaches the floor.
 - rests_on means the object's bottom visibly contacts the named object's top.
@@ -66,6 +62,18 @@ Rules:
 - Also list clearly visible, distinct objects that have no matching labeled box.
   Use original image pixel coordinates, keep the box inside the image, and never
   duplicate a labeled object. These are unassociated detection proposals only.
+"""
+CLASSIFY_PROMPT="""Inspect this room photograph with the V2.5 object boxes and IDs.
+For every listed ID, return exactly one object_classifications row and one
+object_visibility row. Identify the visually supported furniture category and
+most specific subtype; if uncertain, keep the provided detected category and
+lower confidence. Visibility must be full, partial, occluded, or unknown.
+Do not infer dimensions or scale. Use only IDs from context. Return JSON only:
+{"object_classifications":[{"physical_object_id":"ID","category":"allowed category",
+"subtype":"short visual subtype","confidence":0.0,"rationale":"visible cue"}],
+"object_visibility":[{"physical_object_id":"ID","state":"full|partial|occluded|unknown",
+"hidden_part":"top|bottom|left|right|back|none|unknown"}]}
+Allowed categories: """+", ".join(sorted(OBJECT_CATEGORIES))+""".
 """
 
 
@@ -96,6 +104,24 @@ def _overlay(image_path: Path, rows: list[dict]):
         draw.rectangle(box, fill=(0, 0, 0))
         draw.text((x0, y0), label, fill=color, font=font)
     return image
+
+
+def _visibility_items(raw: object) -> list[dict]:
+    if isinstance(raw,dict):
+        items=[]
+        for oid,value in raw.items():
+            if isinstance(value,dict):items.append({"physical_object_id":oid,**value})
+            else:items.append({"physical_object_id":oid,"state":value})
+        raw=items
+    if not isinstance(raw,list):return []
+    aliases={"visible":"full","unoccluded":"full","partially_visible":"partial",
+             "partially_occluded":"partial","hidden":"occluded"}
+    result=[]
+    for item in raw:
+        if not isinstance(item,dict):continue
+        row=dict(item);row["state"]=aliases.get(str(row.get("state","unknown")).lower(),
+            str(row.get("state","unknown")).lower());result.append(row)
+    return result
 
 
 def _validate_row(row: dict, known_ids: set[str], view_id: str,
@@ -175,10 +201,27 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
         try:
             image=_overlay(image_path,rows)
             response=model.ask_json(PROMPT+"\nVIEW CONTEXT:\n"+json.dumps(prompt_context,ensure_ascii=False),images=[image])
-            rels=[_validate_row(r,known,view_id,obs_by_obj) for r in response.get("relations",[])]
+            if not isinstance(response,dict):response={}
+            raw_relations=response.get("relations",[])
+            if isinstance(raw_relations,dict):raw_relations=list(raw_relations.values())
+            if not isinstance(raw_relations,list):raw_relations=[]
+            rels=[_validate_row(r,known,view_id,obs_by_obj) for r in raw_relations if isinstance(r,dict)]
             rels=[r for r in rels if r is not None]
+            class_response={}
+            try:
+                class_response=model.ask_json(CLASSIFY_PROMPT+"\nVIEW CONTEXT:\n"+
+                    json.dumps(prompt_context,ensure_ascii=False),images=[image])
+            except Exception as exc:
+                failures.append({"view_id":view_id,"stage":"object_classification",
+                    "error":f"{type(exc).__name__}: {str(exc)[:240]}"})
+            if not isinstance(class_response,dict):class_response={}
             classifications=[]
-            for item in response.get("object_classifications",[]):
+            raw_classifications=class_response.get("object_classifications",[])
+            if isinstance(raw_classifications,dict):
+                raw_classifications=[{"physical_object_id":oid,**value} if isinstance(value,dict)
+                    else {"physical_object_id":oid,"category":value} for oid,value in raw_classifications.items()]
+            if not isinstance(raw_classifications,list):raw_classifications=[]
+            for item in raw_classifications:
                 if not isinstance(item,dict):continue
                 oid=item.get("physical_object_id");category=item.get("category");subtype=item.get("subtype")
                 try:confidence=float(item.get("confidence"))
@@ -188,20 +231,66 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
                     "subtype":str(subtype or category)[:100],"confidence":confidence,
                     "rationale":str(item.get("rationale",""))[:240],
                     "view_id":view_id,"observation_id":obs_by_obj[oid]})
+            missing_class_ids=known-{x["physical_object_id"] for x in classifications}
+            if missing_class_ids:
+                retry_context={"view_id":view_id,"objects":[x for x in prompt_context["objects"]
+                    if x["physical_object_id"] in missing_class_ids]}
+                retry_prompt=("Classify each listed object from this photo. Return exactly one JSON row per ID in "
+                    "object_classifications with physical_object_id, category, subtype and confidence. Use the "
+                    "provided detected category with lower confidence if uncertain. Do not output dimensions, scale "
+                    "or coordinates. Allowed categories: "+", ".join(sorted(OBJECT_CATEGORIES))+
+                    ".\n"+json.dumps(retry_context,ensure_ascii=False))
+                try:
+                    retry_response=model.ask_json(retry_prompt,images=[image])
+                    retry_rows=retry_response.get("object_classifications",[]) if isinstance(retry_response,dict) else []
+                    if isinstance(retry_rows,dict):
+                        retry_rows=[{"physical_object_id":oid,**value} if isinstance(value,dict)
+                            else {"physical_object_id":oid,"category":value} for oid,value in retry_rows.items()]
+                    if not isinstance(retry_rows,list):retry_rows=[]
+                    already={x["physical_object_id"] for x in classifications}
+                    for item in retry_rows:
+                        if not isinstance(item,dict):continue
+                        oid=item.get("physical_object_id");category=item.get("category");subtype=item.get("subtype")
+                        try:confidence=float(item.get("confidence"))
+                        except (TypeError,ValueError):continue
+                        if oid not in missing_class_ids or oid in already or category not in OBJECT_CATEGORIES or not 0<=confidence<=1:continue
+                        classifications.append({"physical_object_id":oid,"category":category,
+                            "subtype":str(subtype or category)[:100],"confidence":confidence,
+                            "rationale":str(item.get("rationale",""))[:240],
+                            "view_id":view_id,"observation_id":obs_by_obj[oid]})
+                except Exception as exc:
+                    failures.append({"view_id":view_id,"stage":"object_classification_retry",
+                        "missing_ids":sorted(missing_class_ids),
+                        "error":f"{type(exc).__name__}: {str(exc)[:240]}"})
+            if len(classifications)<len(known):
+                failures.append({"view_id":view_id,"stage":"object_classification_coverage",
+                    "missing_ids":sorted(known-{x["physical_object_id"] for x in classifications})})
             source_group=image_row.get("source_video") or view_id
             for relation in rels:
                 relation["confidence_mean"]=relation["confidence"]
                 relation["source_group"]=source_group
             vis=[]
-            for item in response.get("object_visibility",[]):
+            vis_by_object={}
+            combined_visibility=(_visibility_items(response.get("object_visibility",[]))+
+                _visibility_items(class_response.get("object_visibility",[])))
+            for item in combined_visibility:
                 oid=item.get("physical_object_id")
                 if oid not in known or item.get("state") not in {"full","partial","occluded","unknown"}:continue
-                vis.append({"physical_object_id":oid,"state":item["state"],
+                candidate={"physical_object_id":oid,"state":item["state"],
                     "hidden_part":item.get("hidden_part","unknown"),
-                    "observation_id":obs_by_obj[oid],"view_id":view_id})
+                    "observation_id":obs_by_obj[oid],"view_id":view_id}
+                old=vis_by_object.get(oid)
+                priority={"full":3,"partial":2,"occluded":1,"unknown":0}
+                if old is None or priority[candidate["state"]]>priority[old["state"]]:
+                    vis_by_object[oid]=candidate
+            vis=list(vis_by_object.values())
             with Image.open(image_path) as source_image:image_w,image_h=source_image.size
             missed=[]
-            for item in response.get("missed_instance_candidates",[]):
+            missed_rows=response.get("missed_instance_candidates",[])
+            if isinstance(missed_rows,dict):missed_rows=list(missed_rows.values())
+            if not isinstance(missed_rows,list):missed_rows=[]
+            for item in missed_rows:
+                if not isinstance(item,dict):continue
                 cat=item.get("category");box=item.get("bbox_2d")
                 try:conf=float(item.get("confidence"));coords=[float(v) for v in box]
                 except (TypeError,ValueError):continue
@@ -318,7 +407,13 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
     for row in object_rows:
         if isinstance(row,dict):
             oid=str(row.get("physical_object_id",""))
-            if oid in visibility_by_object:row["visibility_state"]=visibility_by_object[oid]
+            if oid in visibility_by_object:
+                row["visibility_state"]=visibility_by_object[oid]
+            else:
+                existing=str(row.get("visibility_state",row.get("visible","unknown"))).lower()
+                row["visibility_state"]={"visible":"full","unoccluded":"full",
+                    "partially_visible":"partial","partially_occluded":"partial",
+                    "hidden":"occluded"}.get(existing,existing)
             classification=classification_by_object.get(oid)
             if classification:
                 row["category"]=classification.get("category",row.get("category","other"))
@@ -328,7 +423,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
                if isinstance(x,dict) and x.get("physical_object_id")}
     public_prior_categories=request.get("public_prior_categories",{})
     if not isinstance(public_prior_categories,dict):public_prior_categories={}
-    support_ids=[];category_by_object={};prior_rationale="";qwen_prior_doc={}
+    support_ids=[];category_by_object={};prior_rationale="";qwen_prior_doc={};qwen_prior_failures=[]
     if id_to_obj:
         size_groups={}
         for oid,row in sorted(id_to_obj.items()):
@@ -338,55 +433,64 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             key=re.sub(r"[^a-z0-9]+","_",subtype.strip().lower()).strip("_") or "other"
             size_groups.setdefault(key,{"prior_key":key,"category":category,"subtype":subtype,
                 "object_ids":[]})["object_ids"].append(oid)
-        size_context={"unique_visually_reviewed_subtypes":list(size_groups.values()),
-            "rules":["Use general Qwen learned knowledge of ordinary household/office furniture.",
-                "Do not use the supplied VGGT relative edge lengths to invent or fit metric ranges.",
-                "For each subtype, give a central typical interval and a wider plausible interval for L/W/H in metres.",
-                "Return one shared range prior per visually reviewed subtype, not a separate range for every repeated view.",
-                "L is the longer horizontal side, W the shorter horizontal side, H vertical; geometry may swap L/W.",
-                "These are approximate knowledge priors, not measurements or empirical samples.",
-                "If unsure, lower confidence or omit the prior."]}
-        size_prompt=("For the listed visually identified furniture subtypes, directly estimate ordinary real-world "
-            "size ranges from general learned knowledge. Return JSON only with `object_subtype_by_id` and "
-            "`furniture_size_priors`. Each prior row must have prior_key, category, subtype, confidence, rationale, "
-            "typical_range_m and plausible_range_m; each range has numeric [low, high] arrays for L, W and H. "
-            "Typical ranges should be narrower than plausible ranges. Do not output a single predicted object size, "
-            "a VGGT scale, a center, or coordinates. Example: {\"object_subtype_by_id\":{\"ID\":\"office_desk\"},"
-            "\"furniture_size_priors\":[{\"prior_key\":\"office_desk\",\"category\":\"desk\","
-            "\"subtype\":\"office desk\",\"confidence\":0.6,"
-            "\"typical_range_m\":{\"L\":[1.1,1.5],\"W\":[0.55,0.8],\"H\":[0.68,0.78]},"
-            "\"plausible_range_m\":{\"L\":[0.8,2.0],\"W\":[0.4,1.0],\"H\":[0.55,0.9]},"
-            "\"rationale\":\"general furniture convention\"}]}.\n"+
-            json.dumps(size_context,ensure_ascii=False))
-        original_max_tokens=getattr(model,"max_new_tokens",None)
-        if original_max_tokens is not None:
-            model.max_new_tokens=max(int(original_max_tokens),min(2400,500+420*len(size_groups)))
-        try:size_response=model.ask_json(size_prompt)
-        finally:
-            if original_max_tokens is not None:model.max_new_tokens=original_max_tokens
-        if not isinstance(size_response,dict):size_response={}
         forbidden={"scale_m_per_vggt_unit","estimated_m_per_vggt_unit","estimated_dimensions_m",
                    "metric_dimensions","room_scale_m_per_unit"}
-        if forbidden.intersection(size_response):
-            raise ValueError("Qwen size-prior response attempted a predicted furniture size/scale field")
-        qwen_prior_doc=validate_and_convert_qwen_priors(size_response,
-            minimum_confidence=float(request.get("minimum_prior_confidence",0.35)))
-        qwen_priors=qwen_prior_doc["qwen_furniture_size_priors"]
-        object_prior_keys=qwen_prior_doc["object_subtype_by_id"]
-        # Some VLM replies key subtype mappings by prior_key rather than physical
-        # IDs. Recover the object-to-prior mapping from the visually reviewed
-        # subtype/category; each object still contributes only once downstream.
-        for oid,row in id_to_obj.items():
-            if oid in object_prior_keys:continue
-            cls=classification_by_object.get(oid,{})
-            subtype=str(cls.get("subtype",row.get("qwen_subtype",row.get("category","other"))))
-            category=str(cls.get("category",row.get("category","other")))
-            norm_subtype=re.sub(r"[^a-z0-9]+","_",subtype.strip().lower()).strip("_")
-            matches=[key for key,prior in qwen_priors.items()
-                if re.sub(r"[^a-z0-9]+","_",str(prior.get("subtype","")).strip().lower()).strip("_")==norm_subtype]
-            if not matches:
-                matches=[key for key,prior in qwen_priors.items() if str(prior.get("category",""))==category]
-            if len(matches)==1:object_prior_keys[oid]=matches[0]
+        minimum_prior_confidence=float(request.get("minimum_prior_confidence",0.35))
+        qwen_priors={};object_prior_keys={}
+        # Short, bounded requests prevent the all-category response from being
+        # truncated at the model token limit and dropping every prior.
+        original_max_tokens=getattr(model,"max_new_tokens",None)
+        if original_max_tokens is not None:model.max_new_tokens=min(int(original_max_tokens),650)
+        try:
+            for key,group in sorted(size_groups.items()):
+                size_context={"prior_key":key,"category":group["category"],
+                    "visually_supported_subtype":group["subtype"],
+                    "rules":["Use general learned knowledge only; never use VGGT extents.",
+                        "Give typical and wider plausible L/W/H ranges in metres, not one object's measurement.",
+                        "L is the longer horizontal side, W the shorter horizontal side, and H is vertical.",
+                        "Typical ranges must be contained within plausible ranges.",
+                        "These are approximate Qwen knowledge priors, not empirical statistics or measurements.",
+                        "If too uncertain, return an empty furniture_size_priors array."]}
+                size_prompt=("For this single furniture subtype, estimate ordinary real-world size ranges from general "
+                    "learned knowledge. Return JSON only: {\"furniture_size_priors\":[{\"prior_key\":\"provided key\","
+                    "\"category\":\"provided category\",\"subtype\":\"short subtype\",\"confidence\":0.0,"
+                    "\"typical_range_m\":{\"L\":[0.0,0.0],\"W\":[0.0,0.0],\"H\":[0.0,0.0]},"
+                    "\"plausible_range_m\":{\"L\":[0.0,0.0],\"W\":[0.0,0.0],\"H\":[0.0,0.0]},"
+                    "\"rationale\":\"brief basis\"}]}. Do not output scale, VGGT-unit conversion, "
+                    "object-specific dimensions, or coordinates.\n"+json.dumps(size_context,ensure_ascii=False))
+                try:
+                    size_response=model.ask_json(size_prompt)
+                    if not isinstance(size_response,dict):size_response={}
+                    if forbidden.intersection(size_response):
+                        raise ValueError("Qwen prior response included a forbidden scale or object-size field")
+                    raw_rows=size_response.get("furniture_size_priors",[])
+                    if isinstance(raw_rows,dict):raw_rows=list(raw_rows.values())
+                    if not isinstance(raw_rows,list):raw_rows=[]
+                    normalized_rows=[]
+                    for raw_prior in raw_rows:
+                        if not isinstance(raw_prior,dict):continue
+                        row_prior=dict(raw_prior)
+                        row_prior["prior_key"]=key
+                        row_prior["category"]=group["category"]
+                        row_prior["subtype"]=group["subtype"]
+                        normalized_rows.append(row_prior)
+                    converted=validate_and_convert_qwen_priors(
+                        {"furniture_size_priors":normalized_rows},minimum_confidence=minimum_prior_confidence)
+                    accepted=converted["qwen_furniture_size_priors"]
+                    if key not in accepted:
+                        qwen_prior_failures.append({"prior_key":key,"subtype":group["subtype"],
+                            "status":"no_valid_prior","rejections":converted["rejected_prior_rows"]})
+                        continue
+                    qwen_priors[key]=accepted[key]
+                    for oid in group["object_ids"]:object_prior_keys[oid]=key
+                except Exception as exc:
+                    qwen_prior_failures.append({"prior_key":key,"subtype":group["subtype"],
+                        "status":"generation_or_validation_failed",
+                        "error":f"{type(exc).__name__}: {str(exc)[:240]}"})
+        finally:
+            if original_max_tokens is not None:model.max_new_tokens=original_max_tokens
+        qwen_prior_doc={"qwen_furniture_size_priors":qwen_priors,
+            "object_subtype_by_id":object_prior_keys,"rejected_prior_rows":qwen_prior_failures}
         if not qwen_priors:
             # An explicitly supplied public-train prior library remains an optional fallback.
             object_prior_keys={}
@@ -422,10 +526,17 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             "only: {\"scale_source\":\"furniture_prior\" or \"relative_only\","
             "\"supporting_object_ids\":[...],\"category_by_object\":{\"ID\":\"prior_key\"},\"rationale\":\"...\"}.\n"+
             json.dumps(selection_context,ensure_ascii=False))
-        furniture_response=model.ask_json(selection_prompt)
+        try:
+            furniture_response=model.ask_json(selection_prompt)
+        except Exception as exc:
+            qwen_prior_failures.append({"stage":"support_selection",
+                "status":"generation_failed","error":f"{type(exc).__name__}: {str(exc)[:240]}"})
+            furniture_response={}
         if not isinstance(furniture_response,dict):furniture_response={}
         if forbidden.intersection(furniture_response):
-            raise ValueError("Qwen furniture-evidence response attempted a numeric scale field")
+            qwen_prior_failures.append({"stage":"support_selection",
+                "status":"rejected_forbidden_numeric_output"})
+            furniture_response={}
         raw_ids=furniture_response.get("supporting_object_ids",[])
         if not isinstance(raw_ids,list):raw_ids=[]
         proposed_categories=furniture_response.get("category_by_object",{})
@@ -464,6 +575,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
         "qwen_furniture_size_priors":qwen_prior_doc.get("qwen_furniture_size_priors",{}),
         "object_subtype_by_id":qwen_prior_doc.get("object_subtype_by_id",{}),
         "qwen_prior_rejections":qwen_prior_doc.get("rejected_prior_rows",[]),
+        "qwen_prior_generation_failures":qwen_prior_failures,
         "public_prior_categories":public_prior_categories,
         "furniture_prior_source_split":provenance.get("furniture_priors_split"),
         "furniture_prior_library_sha256":input_hashes.get("furniture_priors"),

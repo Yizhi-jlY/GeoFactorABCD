@@ -14,7 +14,7 @@ from PIL import Image
 REPO=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(REPO/"code"))
 
-from model_workers.scene_relation_qwen_worker import _review_metric_scale
+from model_workers.scene_relation_qwen_worker import _review_metric_scale, _review_views
 from metric_scale.v21_cuboid_meter import scale_all_edges
 from metric_scale.v21_cuboid_meter import solve_room_width_only
 from metric_scale.v22_length_anchor import solve_room_length
@@ -24,7 +24,9 @@ from v3_rl.build_scale_evidence_request import build_request
 from v3_rl.metric_fusion import fuse_scale_evidence
 from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
 from v3_rl.run_metric_scale import run as run_metric_scale
+from v3_rl.split_public_train_by_scene import split_public_train
 import v3_rl.run_metric_scale as metric_scale_module
+from prepare_v3_evaluator_input import prepare_v3_evaluator_input
 
 
 def _object(oid="desk",category="desk",visibility="full"):
@@ -44,6 +46,47 @@ def _priors(scale=0.5):
 
 
 class FloorplanEvidenceTests(unittest.TestCase):
+    def test_rl_split_keeps_public_scenes_disjoint(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);source=root/"source";source.mkdir();images=source/"images";images.mkdir()
+            Image.new("RGB",(8,8),"white").save(images/"scene_a.png")
+            Image.new("RGB",(8,8),"black").save(images/"scene_b.png")
+            manifest={"source_dataset":"arkit10_qwen","source_split":"train_only",
+                "scene_sha256":[{"scene_id":"a","sha256":"a"},{"scene_id":"b","sha256":"b"}],
+                "val_test_scenes_loaded":False,"office235_photos_loaded":False,"sealed_evaluator_loaded":False}
+            (source/"TRAIN_DATA_MANIFEST.json").write_text(json.dumps(manifest))
+            rows=[{"scene_id":"a","split":"train","task_type":"scene_relation","images":["scene_a.png"]},
+                {"scene_id":"b","split":"train","task_type":"scene_relation","images":["scene_b.png"]}]
+            (source/"train.jsonl").write_text("".join(json.dumps(x)+"\n" for x in rows))
+            result=split_public_train(source,root/"split",["b"])
+            train_ids={json.loads(x)["scene_id"] for x in (root/"split"/"train.jsonl").read_text().splitlines()}
+            val_ids={json.loads(x)["scene_id"] for x in (root/"split"/"validation.jsonl").read_text().splitlines()}
+        self.assertEqual(train_ids,{"a"})
+        self.assertEqual(val_ids,{"b"})
+        self.assertFalse(train_ids&val_ids)
+        self.assertTrue(result["validation_data_is_public_training_split"])
+
+    def test_view_review_separates_classification_and_normalizes_visibility_mapping(self):
+        class FakeQwen:
+            def ask_json(self,prompt,images=None):
+                if "object_classifications" in prompt:
+                    return {"object_classifications":[{"physical_object_id":"desk1","category":"desk",
+                        "subtype":"office desk","confidence":.92}],
+                        "object_visibility":{"desk1":"visible"}}
+                return {"relations":[{"subject_object_id":"desk1","relation":"supported_by",
+                    "object_id":"room_floor","confidence":.9,"rationale":"legs meet floor"}],
+                    "object_visibility":{"desk1":"visible"},"missed_instance_candidates":[]}
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);Image.new("RGB",(64,64),"white").save(root/"view.png")
+            rows={"view_01":[{"physical_object_id":"desk1","observation_id":"view_01|inst:0",
+                "category":"table","bbox_px":[4,4,60,60],"visible":"full"}]}
+            images={"view_01":{"normalized_path":"view.png","source_video":None,"source_kind":"still"}}
+            views,failures=_review_views(FakeQwen(),["view_01"],rows,images,root)
+        self.assertEqual(failures,[])
+        self.assertEqual(views[0]["object_classifications"][0]["subtype"],"office desk")
+        self.assertEqual(views[0]["object_visibility"][0]["state"],"full")
+        self.assertEqual(views[0]["relations"][0]["relation"],"supported_by")
+
     def test_builder_joins_unique_vggt_objects_with_public_priors_and_room_inputs(self):
         plan=Path("/tmp/synthetic_plan.png")
         prediction={"objects":[_object(),_object(oid="desk"),_object(oid="desk2",visibility="partial")]}
@@ -51,7 +94,7 @@ class FloorplanEvidenceTests(unittest.TestCase):
         prediction["objects"][1]["physical_object_id"]="desk"
         priors={"split":"train","priors":{"desk":_priors()["priors"]["desk"]}}
         config={"room_anchors":{"dimensions":{"room_length":{"value_m":4.77,"measurement_uncertainty_m":0.02},
-            "room_width":{"value_m":3.05,"measurement_uncertainty_m":0.02}}}}
+            "room_width":{"value_m":3.035,"measurement_uncertainty_m":0.02}}}}
         request=build_request(prediction,priors,config,plan)
         self.assertEqual(len(request["objects"]),2)
         self.assertEqual({x["room_axis"] for x in request["room_anchor_candidates"]},{"long_axis","short_axis"})
@@ -61,11 +104,11 @@ class FloorplanEvidenceTests(unittest.TestCase):
 
     def test_explicit_units_and_axes_are_normalized(self):
         rows=[{"anchor_id":"A","value":477,"unit":"cm","room_axis":"long_axis","confidence":0.96},
-              {"anchor_id":"B","dimension_value_m":3.05,"room_axis":"short_axis","confidence":0.98}]
+              {"anchor_id":"B","dimension_value_m":3.035,"room_axis":"short_axis","confidence":0.98}]
         result=normalize_room_anchor_candidates(rows,None,0.75)
         self.assertEqual(len(result),2)
         self.assertAlmostEqual(result[0]["dimension_value_m"],4.77,places=6)
-        self.assertAlmostEqual(result[1]["dimension_value_m"],3.05,places=6)
+        self.assertAlmostEqual(result[1]["dimension_value_m"],3.035,places=6)
 
     def test_area_only_or_uncertain_plan_is_not_a_scale_anchor(self):
         rows=[{"anchor_id":"area","value":12,"unit":"m2","room_axis":"long_axis","confidence":0.99},
@@ -126,6 +169,34 @@ class FloorplanEvidenceTests(unittest.TestCase):
         self.assertIsNone(prior["empirical_sample_count"])
         self.assertEqual(result["object_subtype_by_id"],{"id1":"desk"})
 
+    def test_qwen_size_prior_requests_are_per_subtype_and_preserve_all_results(self):
+        class FakeQwen:
+            max_new_tokens=900
+            def __init__(self):self.prior_contexts=[]
+            def ask_json(self,prompt,images=None):
+                if "single furniture subtype" in prompt:
+                    context=json.loads(prompt.rsplit("\n",1)[-1])
+                    self.prior_contexts.append(context)
+                    key=context["prior_key"];category=context["category"];subtype=context["visually_supported_subtype"]
+                    return {"furniture_size_priors":[{"prior_key":key,"category":category,"subtype":subtype,
+                        "confidence":.8,"typical_range_m":{"L":[1.0,1.4],"W":[.5,.7],"H":[.68,.78]},
+                        "plausible_range_m":{"L":[.8,1.8],"W":[.35,.9],"H":[.55,.9]}}]}
+                return {"scale_source":"furniture_prior","supporting_object_ids":["desk","chair"],
+                    "category_by_object":{"desk":"office_desk","chair":"office_chair"},
+                    "rationale":"two unique objects with explicit Qwen priors"}
+        request={"room_geometry_axes":{"long_axis":"x","short_axis":"y"},
+            "objects":[_object("desk","desk"),_object("chair","chair")]}
+        qwen=FakeQwen()
+        result=_review_metric_scale(qwen,request,classification_by_object={
+            "desk":{"category":"desk","subtype":"office desk","confidence":.9},
+            "chair":{"category":"chair","subtype":"office chair","confidence":.9}})
+        self.assertEqual(len(qwen.prior_contexts),2)
+        self.assertEqual({x["prior_key"] for x in qwen.prior_contexts},{"office_desk","office_chair"})
+        self.assertEqual(set(result["qwen_furniture_size_priors"]),{"office_desk","office_chair"})
+        self.assertEqual(result["supporting_object_ids"],["desk","chair"])
+        self.assertEqual(qwen.max_new_tokens,900)
+        self.assertEqual(result["qwen_prior_generation_failures"],[])
+
 
 class MetricFusionTests(unittest.TestCase):
     def test_consistent_room_and_furniture_routes_share_one_scale(self):
@@ -159,6 +230,42 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_v3_evaluator_package_freezes_furniture_but_excludes_room_calibration_target(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);metric=root/"metric";base=root/"base";metric.mkdir();base.mkdir()
+            pred={"ground_truth_used":False,"scale_source":"room_anchor+furniture_prior",
+                "scale_confidence":"low","scale_status":"approximate_metric_estimate",
+                "objects":[{"physical_object_id":"desk1","category":"desk","center":[0,0,0],
+                    "estimated_dimensions_m":{"L":1.2,"W":.6,"H":.75},
+                    "dimensions":{"L":{"confidence":.5},"W":{"confidence":.4},"H":{"confidence":.3}},
+                    "observed_extent":{"L":2.0,"W":1.0,"H":1.25},"observation_ids":["v1"]}]}
+            files={"predictions_metric.json":json.dumps(pred),
+                "object_metric_dimensions.json":json.dumps({"objects":[]}),
+                "object_axis_segments_metric.json":json.dumps({"objects":[]})}
+            for name,value in files.items():(metric/name).write_text(value)
+            freeze_files=[{"path":name,"bytes":(metric/name).stat().st_size,
+                "sha256":hashlib.sha256((metric/name).read_bytes()).hexdigest()} for name in files]
+            metric_freeze=metric/"V3_METRIC_PREDICTIONS_FROZEN.json"
+            metric_freeze.write_text(json.dumps({"files":freeze_files}))
+            digest=hashlib.sha256(metric_freeze.read_bytes()).hexdigest()
+            (metric/"V3_METRIC_PREDICTIONS_FROZEN.sha256").write_text(digest+"  V3_METRIC_PREDICTIONS_FROZEN.json\n")
+            base_freeze=base/"FINAL_PREDICTIONS_FROZEN.json";base_freeze.write_text("{}")
+            base_digest=hashlib.sha256(base_freeze.read_bytes()).hexdigest()
+            (base/"FINAL_PREDICTIONS_FROZEN.sha256").write_text(base_digest+"  FINAL_PREDICTIONS_FROZEN.json\n")
+            (base/"instance_associations.json").write_text(json.dumps({"observation_associations":[]}))
+            out=root/"evaluator_input"
+            result=prepare_v3_evaluator_input(metric,base,out)
+            room=json.loads((out/"room_reconstruction.json").read_text())
+            frozen=json.loads((out/"FINAL_PREDICTIONS_FROZEN.json").read_text())
+            with (out/"furniture_dimensions.csv").open(encoding="utf-8-sig",newline="") as stream:
+                dimensions=list(__import__("csv").DictReader(stream))
+        self.assertEqual(result["status"],"V3_EVALUATOR_INPUT_FROZEN")
+        self.assertEqual(room["units"],"relative VGGT units")
+        self.assertFalse(room["room_extent_horizontal_vertical"])
+        self.assertFalse(frozen["room_metric_extent_is_independent_target"])
+        self.assertAlmostEqual(float(dimensions[0]["L"]),1.2)
+
     def test_qwen_elicited_ranges_drive_prior_only_scale_without_room_dimensions(self):
         raw={"object_subtype_by_id":{"desk":"synthetic_desk"},"furniture_size_priors":[{
             "prior_key":"synthetic_desk","category":"desk","subtype":"office desk","confidence":.8,
@@ -194,7 +301,8 @@ class MetricScaleIntegrationTests(unittest.TestCase):
             out=root/"v3_metric";pred=root/"relative_predictions.json"
             anchor=root/"anchor_template.yaml";qwen=root/"qwen_plan_evidence.json"
             wall_cfg=root/"wall.yaml";length_cfg=root/"length.yaml"
-            rng=np.random.default_rng(4);length,width,height=4.0,3.0,2.5;walls=[]
+            rng=np.random.default_rng(4);room_length_m,room_width_m,true_scale=4.77,3.035,2.8
+            length,width,height=room_length_m/true_scale,room_width_m/true_scale,2.5/true_scale;walls=[]
             for x in (0.0,length):
                 walls.append(np.c_[rng.normal(x,.004,12000),rng.uniform(0,width,12000),rng.uniform(0,height,12000)])
             for y in (0.0,width):
@@ -229,25 +337,33 @@ class MetricScaleIntegrationTests(unittest.TestCase):
             wall_cfg.write_text(json.dumps(wall));length_cfg.write_text(json.dumps({**wall,
                 "length_fallback":{"use_door_window_wall_plane_center_span_as_diagnostic":True}}))
             qwen.write_text(json.dumps({"scale_source":"room_anchor","room_anchor_candidates":[
-                {"anchor_id":"A","dimension_value_m":length,"room_axis":"long_axis","confidence":.98},
-                {"anchor_id":"B","dimension_value_m":width,"room_axis":"short_axis","confidence":.98}]}))
+                {"anchor_id":"A","dimension_value_m":room_length_m,"room_axis":"long_axis","confidence":.98},
+                {"anchor_id":"B","dimension_value_m":room_width_m,"room_axis":"short_axis","confidence":.98}]}))
             args=Namespace(predictions=pred,out=out,room_anchor_config=anchor,room_scale_route=None,
                 v21_root=v21,room_wall_config=wall_cfg,room_length_config=length_cfg,v22_source=REPO/"code"/"metric_scale",
                 qwen_scale_evidence=qwen,furniture_priors=None,bootstrap=40,seed=5,
                 min_objects=3,min_categories=2,conflict_floor_relative=.2)
-            pred.write_text(json.dumps({"room_id":"synthetic","objects":[objs[-1]]}))
+            metric_object={**_object(),"dimensions":{
+                "L":{"observed_extent_relative":.4,"confidence":.9},
+                "W":{"observed_extent_relative":.2,"confidence":.9},
+                "H":{"observed_extent_relative":.6,"confidence":.9}},
+                "observed_extent":{"L":.4,"W":.2,"H":.6}}
+            pred.write_text(json.dumps({"room_id":"synthetic","objects":[metric_object]}))
             result=run_metric_scale(args)
             metric=json.loads((out/"predictions_metric.json").read_text())
         self.assertEqual(result["route_family"],"room_anchor")
-        self.assertAlmostEqual(result["scale_m_per_vggt_unit"],1.0,delta=.03)
+        self.assertAlmostEqual(result["scale_m_per_vggt_unit"],2.8,delta=.03)
         dims=metric["objects"][0]["estimated_dimensions_m"]
-        self.assertAlmostEqual(dims["L"],2.0,delta=.08)
-        self.assertAlmostEqual(dims["W"],1.0,delta=.08)
-        self.assertAlmostEqual(dims["H"],1.5,delta=.08)
+        self.assertAlmostEqual(dims["L"],1.12,delta=.08)
+        self.assertAlmostEqual(dims["W"],.56,delta=.08)
+        self.assertAlmostEqual(dims["H"],1.68,delta=.08)
+        self.assertEqual(metric["room_anchor_inputs"]["room_length"]["value_m"],4.77)
+        self.assertEqual(metric["room_anchor_inputs"]["room_width"]["value_m"],3.035)
 
     def test_existing_v21_wall_solver_routes_on_synthetic_room_geometry(self):
         import numpy as np
-        rng=np.random.default_rng(4);length,width,height=4.0,3.0,2.5
+        rng=np.random.default_rng(4);room_length_m,room_width_m,true_scale=4.77,3.035,2.8
+        length,width,height=room_length_m/true_scale,room_width_m/true_scale,2.5/true_scale
         walls=[]
         for x in (0.0,length):
             walls.append(np.c_[rng.normal(x,.004,12000),rng.uniform(0,width,12000),rng.uniform(0,height,12000)])
@@ -266,13 +382,13 @@ class MetricScaleIntegrationTests(unittest.TestCase):
             "min_support_ratio":.025,"min_wall_shared_span":.45,"min_floor_span":.70,
             "min_boundary_witness":.08,"anchor_log_disagreement":.18}
         both_anchor={"room_anchors":{"enabled":True,"dimensions":{
-            "room_length":{"value_m":length,"measurement_uncertainty_m":.02},
-            "room_width":{"value_m":width,"measurement_uncertainty_m":.02}}}}
+            "room_length":{"value_m":room_length_m,"measurement_uncertainty_m":.02},
+            "room_width":{"value_m":room_width_m,"measurement_uncertainty_m":.02}}}}
         both,_=solve_room_both(points,cameras,both_anchor,wall_cfg,boot=30,seed=5,objects=objects)
         self.assertEqual(both["status"],"estimated_from_observed_wall_pairs")
-        self.assertAlmostEqual(both["estimated_m_per_unit"],1.0,delta=.03)
+        self.assertAlmostEqual(both["estimated_m_per_unit"],2.8,delta=.03)
         length_anchor={"room_anchors":{"enabled":True,"dimensions":{
-            "room_length":{"value_m":length,"measurement_uncertainty_m":.02},"room_width":{"value_m":None}}}}
+            "room_length":{"value_m":room_length_m,"measurement_uncertainty_m":.02},"room_width":{"value_m":None}}}}
         length_route=solve_room_length(points,cameras,length_anchor,
             {"room_wall":wall_cfg,"length_fallback":{"use_door_window_wall_plane_center_span_as_diagnostic":True}},
             seed=5,objects=objects)
@@ -281,10 +397,10 @@ class MetricScaleIntegrationTests(unittest.TestCase):
         if length_route["status"]=="estimated_from_door_window_center_span_length_partial":
             self.assertFalse(length_route["length_is_complete_room_boundary"])
         width_anchor={"room_anchors":{"enabled":True,"dimensions":{
-            "room_length":{"value_m":None},"room_width":{"value_m":width,"measurement_uncertainty_m":.02}}}}
+            "room_length":{"value_m":None},"room_width":{"value_m":room_width_m,"measurement_uncertainty_m":.02}}}}
         width_route=solve_room_width_only(points,cameras,objects,width_anchor,wall_cfg,seed=5)
         if width_route.get("estimated_m_per_unit") is not None:
-            self.assertAlmostEqual(width_route["estimated_m_per_unit"],1.0,delta=.03)
+            self.assertAlmostEqual(width_route["estimated_m_per_unit"],2.8,delta=.03)
         else:
             self.assertIn(width_route["status"],{"partial_extent_or_inconsistent_width_wall_pairs",
                 "not_identifiable_missing_door_or_window_center"})

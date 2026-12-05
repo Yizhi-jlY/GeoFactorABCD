@@ -196,7 +196,7 @@ def main()->int:
         metric_scale_log=out/"metric_scale.log"
         metric_command=[sys.executable,str(CODE/"v3_rl"/"run_metric_scale.py"),
             "--predictions",str(metric_predictions),"--out",str(metric_scale_dir),
-            "--bootstrap",str(args.metric_bootstrap)]
+            "--bootstrap",str(args.metric_bootstrap),"--viewer-project-root",str(project_root)]
         if args.metric_room_anchor_config is not None:
             metric_command.extend(["--room-anchor-config",str(args.metric_room_anchor_config.resolve())])
         if args.metric_room_scale_route is not None:

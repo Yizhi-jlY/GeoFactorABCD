@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -37,6 +39,58 @@ def _sha256(path: Path) -> str:
         for block in iter(lambda: stream.read(4 * 1024 * 1024), b""):
             digest.update(block)
     return digest.hexdigest()
+
+
+def _build_v3_viewer(predictions_path:Path,source_root:Path,out:Path,route:dict)->tuple[Path,Path]:
+    """Create a viewer sandbox without an evaluator directory or GT artifacts."""
+    source_root=source_root.resolve();workspace=out/"viewer_source"
+    workspace.mkdir(parents=True,exist_ok=False)
+    for name in ("room_cloud_rgb.ply","dimension_annotations.json","inference_image_list.csv","camera_poses.json"):
+        src=source_root/name
+        if not src.is_file():raise FileNotFoundError(f"V3 viewer source missing allowed blind artifact: {src}")
+        target=workspace/name
+        try:target.symlink_to(src)
+        except OSError:shutil.copy2(src,target)
+    blind_src=source_root/"blind_input"
+    if not blind_src.is_dir():raise FileNotFoundError(f"V3 viewer blind input images missing: {blind_src}")
+    blind_dst=workspace/"blind_input"
+    try:blind_dst.symlink_to(blind_src,target_is_directory=True)
+    except OSError:shutil.copytree(blind_src,blind_dst)
+    (workspace/"code").mkdir()
+    shutil.copy2(CODE_ROOT/"standalone_viewer_runtime.js",workspace/"code"/"standalone_viewer_runtime.js")
+    builder_path=CODE_ROOT/"build_file_viewer.py"
+    spec=importlib.util.spec_from_file_location("v3_build_file_viewer",builder_path)
+    if spec is None or spec.loader is None:raise RuntimeError("cannot load the local 3D viewer builder")
+    module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+    viewer=out/"viewer_v3_metric.html";viewer_manifest=out/"viewer_v3_metric_manifest.json"
+    module.build(viewer,viewer_manifest,predictions_override=predictions_path,project_root=workspace)
+    confidence=route.get("confidence","unreliable");scale=route.get("estimated_m_per_unit")
+    scale_text=(f"{float(scale):.5f} m/VGGT unit" if scale is not None else "relative-only / scale conflict")
+    anchor_inputs=route.get("room_anchor_inputs",{})
+    length_row=anchor_inputs.get("room_length",{}) if isinstance(anchor_inputs,dict) else {}
+    width_row=anchor_inputs.get("room_width",{}) if isinstance(anchor_inputs,dict) else {}
+    length_m=length_row.get("value_m") if isinstance(length_row,dict) else None
+    width_m=width_row.get("value_m") if isinstance(width_row,dict) else None
+    anchor_text=(f"Room calibration inputs: length {float(length_m):.3f} m, width {float(width_m):.3f} m."
+        if length_m is not None and width_m is not None else
+        f"Room calibration input: {('length' if length_m is not None else 'width')} "
+        f"{float(length_m if length_m is not None else width_m):.3f} m."
+        if length_m is not None or width_m is not None else "No room dimension anchor was supplied.")
+    banner=("<aside style=\"position:sticky;top:58px;z-index:20;margin:10px;padding:12px 16px;"
+        "border:1px solid #4b8292;border-radius:10px;background:#122530;color:#d8f2f5;font:600 14px/1.5 system-ui\">"
+        f"GeoFactor V3 candidate: {scale_text}; confidence={confidence}. {anchor_text} Furniture dimensions are estimates from "
+        "Qwen size-range priors and/or room anchors, not measurements. Viewer source was frozen V2.5 geometry.</aside>")
+    html=viewer.read_text(encoding="utf-8").replace("<body>","<body>"+banner,1)
+    viewer.write_text(html,encoding="utf-8")
+    manifest=json.loads(viewer_manifest.read_text(encoding="utf-8"))
+    manifest["viewer_sha256"]=_sha256(viewer)
+    manifest["v3_scale_source"]=route.get("scale_source")
+    manifest["ground_truth_used"]=False
+    for item in manifest.get("files",[]):
+        if Path(item.get("path","")).name==viewer.name:
+            item["sha256"]=_sha256(viewer);item["bytes"]=viewer.stat().st_size
+    viewer_manifest.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    return viewer,viewer_manifest
 
 
 def _positive(value: Any) -> float | None:
@@ -269,13 +323,16 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     status=(fusion.get("status") if scale is None else "approximate_metric_estimate")
     metric_prediction={"room_id":prediction.get("room_id"),"room_type":prediction.get("room_type"),
         "protocol_id":"GeoFactor_OfficeBlind_V3_metric_scale",
-        "units":"approximate estimated metres; not measured","scale_m_per_vggt_unit":scale,
+        "units":"centers/boxes remain VGGT arbitrary units; estimated L/W/H are metres (approximate, not measured)",
+        "room_anchor_inputs":supplied,
+        "scale_m_per_vggt_unit":scale,
         "scale_ci95":fusion.get("scale_ci95"),"scale_status":status,
         "scale_confidence":fusion.get("confidence"),"scale_source":route_family,
         "metric_labels_enabled":False,"objects":scaled["objects"],"ground_truth_used":False}
     summary={"schema_version":"1.1","status":status,"route_family":route_family,
         "scale_m_per_vggt_unit":scale,"scale_ci95":fusion.get("scale_ci95"),
         "scale_confidence":fusion.get("confidence"),"identifiability":fusion.get("identifiability"),
+        "room_dimensions_m":{key:row.get("value_m") for key,row in supplied.items()},
         "room_anchor_candidate":room_candidate,"furniture_prior_candidate":furniture_candidate,
         "fusion_diagnostics":fusion,"qwen_room_anchor_candidates":qwen.get("room_anchor_candidates",[]),
         "qwen_selected_object_ids":qwen.get("supporting_object_ids",[]),
@@ -292,9 +349,19 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     _write(out/"room_anchor_candidate.json",room_candidate)
     _write(out/"furniture_prior_candidate.json",furniture_candidate or {"status":"not_identifiable"})
     _write(out/"v3_metric_scale_summary.json",summary)
+    viewer_path=viewer_manifest_path=None
+    viewer_project_root=getattr(args,"viewer_project_root",None)
+    if viewer_project_root is not None:
+        viewer_path,viewer_manifest_path=_build_v3_viewer(out/"predictions_metric.json",
+            viewer_project_root,out,route)
+        summary["viewer_file"]=str(viewer_path)
+        summary["viewer_manifest"]=str(viewer_manifest_path)
+        _write(out/"v3_metric_scale_summary.json",summary)
     output_files=[out/name for name in ("scale_route.json","predictions_metric.json",
         "object_metric_dimensions.json","object_axis_segments_metric.json","scale_fusion_diagnostics.json",
         "room_anchor_candidate.json","furniture_prior_candidate.json","v3_metric_scale_summary.json")]
+    if viewer_path is not None:output_files.append(viewer_path)
+    if viewer_manifest_path is not None:output_files.append(viewer_manifest_path)
     generated_config=out/"metric_anchor_config_v3_generated.yaml"
     if generated_config.is_file():output_files.append(generated_config)
     if room_route_path is not None and room_route_path.is_file():output_files.append(room_route_path)
@@ -335,6 +402,8 @@ def main() -> int:
     parser.add_argument("--min-objects", type=int, default=3)
     parser.add_argument("--min-categories", type=int, default=2)
     parser.add_argument("--minimum-qwen-prior-confidence",type=float,default=.35)
+    parser.add_argument("--viewer-project-root",type=Path,default=None,
+                        help="frozen blind V2.5 project with colored PLY and RGB; viewer runs without evaluator data")
     parser.add_argument("--conflict-floor-relative",type=float,default=0.20,
                         help="minimum relative route disagreement before scale fusion abstains")
     args = parser.parse_args()

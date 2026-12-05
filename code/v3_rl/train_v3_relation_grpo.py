@@ -443,6 +443,7 @@ def train(args)->dict:
             (bool(r.get("update_applied")) and float(r.get("gradient_norm",0))>0)
             or bool(r.get("saturated_correct_no_update")) for r in records))
         manifest={"status":"V3_GRPO_P0_COMPLETE" if all_steps_passed else "V3_GRPO_P0_INCOMPLETE_REWARD_OR_GRADIENT_GATE",
+            "experiment_type":"public_train_only_grpo_candidate",
             "base_model":model_path,"model_revision":revision_record,
             "model_revision_file_sha256":_sha256(revision_file) if revision_file.is_file() else None,
             "dataset_jsonl_sha256":_sha256(train_path),
@@ -460,15 +461,18 @@ def train(args)->dict:
             "all_steps_passed_reward_and_gradient_gate":all_steps_passed,
             "records":records,"ground_truth_used_from_public_train_only":True,
             "office235_or_sealed_evaluator_used":False,"accuracy_claim":False,
-            "note":"P0 GRPO smoke verifies multimodal rollout, custom reward path, LoRA gradients and memory. It is not a performance training run."}
+            "promotion_requires":"pass every reward/gradient gate and improve a separate scene-disjoint public-train holdout",
+            "note":"This is an isolated LoRA GRPO candidate trained only on public train scenes. Its training reward is not an accuracy claim; use the separately held-out public scenes to decide whether it can be promoted."}
         (out/"V3_P0_MANIFEST.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+        (out/"V3_GRPO_TRAINING_MANIFEST.json").write_text(
+            json.dumps(manifest,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         return manifest
     finally:
         fcntl.flock(lock.fileno(),fcntl.LOCK_UN);lock.close()
 
 
 def main()->int:
-    ap=argparse.ArgumentParser(description="Qwen3-VL LoRA GRPO P0 smoke (train-only public scenes)")
+    ap=argparse.ArgumentParser(description="Qwen3-VL LoRA GRPO candidate training on public train-only scenes")
     ap.add_argument("--train-jsonl",type=Path,required=True);ap.add_argument("--image-root",type=Path,required=True)
     ap.add_argument("--model",type=Path,required=True);ap.add_argument("--revision",default=None)
     ap.add_argument("--out",type=Path,required=True);ap.add_argument("--steps",type=int,default=3)
