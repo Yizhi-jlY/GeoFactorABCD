@@ -410,7 +410,10 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     if viewer_manifest_path is not None:output_files.append(viewer_manifest_path)
     generated_config=out/"metric_anchor_config_v3_generated.yaml"
     if generated_config.is_file():output_files.append(generated_config)
-    if room_route_path is not None and room_route_path.is_file():output_files.append(room_route_path)
+    # External room routes are inputs, already captured in input_sha256. Do not
+    # list them as generated outputs under the same basename as our route.json.
+    if room_route_path is not None and room_route_path.is_file() and out in room_route_path.parents:
+        output_files.append(room_route_path)
     inputs={"predictions":_sha256(args.predictions)}
     for key,path in (("room_anchor_config_template",template_path if template_path.is_file() else None),
         ("room_scale_route",args.room_scale_route),("qwen_scale_evidence",args.qwen_scale_evidence),

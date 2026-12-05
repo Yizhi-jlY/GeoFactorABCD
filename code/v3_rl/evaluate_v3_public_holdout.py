@@ -5,9 +5,14 @@ import argparse
 import contextlib
 import hashlib
 import json
+import sys
 import time
 from pathlib import Path
 from typing import Any
+
+CODE_ROOT=Path(__file__).resolve().parents[1]
+if str(CODE_ROOT) not in sys.path:
+    sys.path.insert(0,str(CODE_ROOT))
 
 from v3_rl.train_v3_relation_grpo import (
     _apply_template, _messages_for, _move, _reserve_gpu, reward_for,

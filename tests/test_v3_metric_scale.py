@@ -26,6 +26,7 @@ from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
 from v3_rl.run_metric_scale import run as run_metric_scale
 from v3_rl.split_public_train_by_scene import split_public_train
 from v3_rl.enrich_scale_evidence_visibility import enrich as enrich_scale_visibility
+from v3_rl.reconcile_base_scale_selection import reconcile as reconcile_scale_selection
 from v3_rl.train_v3_relation_grpo import _effective_prompt_text
 import v3_rl.run_metric_scale as metric_scale_module
 from prepare_v3_evaluator_input import prepare_v3_evaluator_input
@@ -297,6 +298,33 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_public_holdout_non_gain_reconciles_to_base_qwen_furniture_supports(self):
+        import hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);base=root/"base_qwen.json";current=root/"adapter_qwen.json";pred=root/"predictions.json"
+            desk_prior={"category":"desk","qwen_confidence":.8,"L_log_mu":0,"W_log_mu":0,"H_log_mu":0}
+            window_prior={"category":"window","qwen_confidence":.8}
+            base.write_text(json.dumps({"ground_truth_used":False,"supporting_object_ids":["desk","window"],
+                "object_subtype_by_id":{"desk":"desk","window":"window"},
+                "qwen_furniture_size_priors":{"desk":desk_prior,"window":window_prior}}))
+            current.write_text(json.dumps({"ground_truth_used":False,"room_anchor_candidates":[{"anchor_id":"length"}],
+                "object_visibility_by_id":{"desk":"full","window":"full"},
+                "supporting_object_ids":["desk"],"qwen_furniture_size_priors":{"desk":desk_prior}}))
+            pred.write_text(json.dumps({"ground_truth_used":False,"objects":[_object("desk","desk"),
+                _object("window","window")]}))
+            for path in (base,current):
+                freeze=path.with_suffix(path.suffix+".freeze.json")
+                freeze.write_text(json.dumps({"files":[{"path":path.name,"bytes":path.stat().st_size,
+                    "sha256":hashlib.sha256(path.read_bytes()).hexdigest()}]}))
+                side=hashlib.sha256(freeze.read_bytes()).hexdigest()
+                path.with_suffix(path.suffix+".freeze.sha256").write_text(side+"  "+freeze.name+"\n")
+            out=root/"base_selection.json"
+            result=reconcile_scale_selection(base,current,pred,out)
+            derived=json.loads(out.read_text())
+        self.assertEqual(result["supporting_object_ids"],["desk"])
+        self.assertEqual(derived["scale_source"],"room_anchor_and_furniture_prior")
+        self.assertIn("window",derived["support_selection_reconciliation"]["dropped_object_reasons"])
+
     def test_metric_viewer_shows_estimated_dimension_labels_by_default(self):
         html='<input id="show3dDimensions" type="checkbox">'
         result=metric_scale_module._enable_metric_dimension_labels(html)
@@ -575,6 +603,9 @@ class MetricScaleIntegrationTests(unittest.TestCase):
         self.assertAlmostEqual(dims["W"],1.0*metric["scale_m_per_vggt_unit"],places=7)
         self.assertAlmostEqual(dims["H"],1.5*metric["scale_m_per_vggt_unit"],places=7)
         self.assertEqual(frozen["freeze_schema"],"GeoFactor OfficeBlind V3 fused metric scale candidate v1")
+        frozen_paths=[row["path"] for row in frozen["files"]]
+        self.assertEqual(len(frozen_paths),len(set(frozen_paths)))
+        self.assertIn("room_scale_route",frozen["input_sha256"])
 
     def test_length_only_width_only_and_both_routes_apply_the_same_scale(self):
         cases=[({"room_length":4.0},"room_length"),({"room_width":3.0},"room_width"),

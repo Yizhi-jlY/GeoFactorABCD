@@ -6,7 +6,7 @@ import csv
 import hashlib
 import json
 import shutil
-from collections import defaultdict
+from collections import Counter,defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -129,6 +129,9 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
             writer.writeheader();writer.writerows(comparisons)
     shutil.copy2(eval_csv_path,out/"matched_axis_errors.csv")
     shutil.copy2(eval_report_path,out/"independent_evaluation_summary.json")
+    object_map_path=evaluator_output/"ground_truth_object_map.csv"
+    if object_map_path.is_file():
+        shutil.copy2(object_map_path,out/"ground_truth_object_mapping_audit.csv")
     for name in ("FINAL_PREDICTIONS_FROZEN.json","FINAL_PREDICTIONS_FROZEN.sha256",
                  "candidate_v3_evaluation_provenance.json","furniture_dimensions.csv",
                  "room_reconstruction.json","instance_associations.json"):
@@ -143,25 +146,51 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
     for source,name in ((run_root/"metric_anchor_config_office235_v3.yaml","metric_anchor_config_office235_v3.yaml"),
         (run_root/"V3_OFFICE235_FINAL_RUN_MANIFEST_v4.json","V3_OFFICE235_FINAL_RUN_MANIFEST.json"),
         (run_root/"V3_OFFICE235_FINAL_RUN_MANIFEST.json","V3_OFFICE235_FIRST_PASS_ROOM_ONLY_MANIFEST.json"),
-        (run_root/"rl_candidate_v4_status.txt","rl_candidate_v4_status.txt"),
-        (run_root/"qwen_model_selection_v4.txt","qwen_model_selection_v4.txt")):
+        (run_root/"rl_candidate_v4_final_status.txt","rl_candidate_v4_final_status.txt"),
+        (run_root/"qwen_model_selection_v4_final.txt","qwen_model_selection_v4_final.txt"),
+        (run_root/"rl_grpo_candidate_v4"/"V3_GRPO_TRAINING_MANIFEST.json","V3_GRPO_TRAINING_MANIFEST.json"),
+        (run_root/"rl_public_holdout_eval_v4_retry"/"PUBLIC_HOLDOUT_EVALUATION.json",
+            "PUBLIC_HOLDOUT_EVALUATION.json"),
+        (run_root/"rl_public_split_v1"/"SPLIT_MANIFEST.json","PUBLIC_TRAIN_SPLIT_MANIFEST.json")):
         if source.is_file():shutil.copy2(source,out/name)
+    selected_adapter=(run_root/"qwen_model_selection_v4_final.txt").is_file() and \
+        (run_root/"qwen_model_selection_v4_final.txt").read_text().strip()=="promote_public_holdout_passing_adapter"
+    if selected_adapter:
+        adapter_source=run_root/"rl_grpo_candidate_v4"/"adapter"
+        adapter_dest=out/"rl_adapter";adapter_dest.mkdir()
+        for name in ("adapter_config.json","adapter_model.safetensors","README.md"):
+            source=adapter_source/name
+            if source.is_file():shutil.copy2(source,adapter_dest/name)
     interaction=interaction_root
+    qwen_raw_path=interaction/"relation_evidence"/"qwen_scene_relations.json"
+    qwen_completed_path=interaction/"relation_evidence"/"qwen_scene_relations_completed.json"
+    qwen_path=qwen_completed_path if qwen_completed_path.is_file() else qwen_raw_path
+    adapter_metric_evidence=interaction/"relation_evidence"/"qwen_scale_evidence_metric_input.json"
+    reconciled_scale_evidence=(metric_root.parent/"relation_evidence"/
+        "qwen_scale_evidence_base_selection_metric_input.json")
+    metric_evidence_input=(reconciled_scale_evidence if reconciled_scale_evidence.is_file()
+        else adapter_metric_evidence)
     for source,name in (
         (interaction/"scene_interaction_pipeline_summary.json","scene_interaction_pipeline_summary.json"),
-        (interaction/"relation_evidence"/"qwen_scene_relations.json","qwen_scene_relations.json"),
+        (qwen_path,"qwen_scene_relations.json"),
+        (qwen_raw_path,"qwen_scene_relations_raw.json"),
         (interaction/"relation_evidence"/"qwen_scene_relations.json.freeze.json","qwen_scene_relations.json.freeze.json"),
         (interaction/"relation_evidence"/"qwen_scene_relations.json.freeze.sha256","qwen_scene_relations.json.freeze.sha256"),
+        (interaction/"classification_recovery"/"qwen_classification_recovery.json","qwen_classification_recovery.json"),
+        (interaction/"relation_evidence"/"qwen_scene_relations_completed.json.freeze.json",
+            "qwen_scene_relations_completed.json.freeze.json"),
+        (interaction/"relation_evidence"/"qwen_scene_relations_completed.json.freeze.sha256",
+            "qwen_scene_relations_completed.json.freeze.sha256"),
         (interaction/"relation_evidence"/"qwen_scale_evidence.json","qwen_scale_evidence_raw.json"),
         (interaction/"relation_evidence"/"qwen_scale_evidence.json.freeze.json","qwen_scale_evidence_raw.json.freeze.json"),
         (interaction/"relation_evidence"/"qwen_scale_evidence.json.freeze.sha256","qwen_scale_evidence_raw.json.freeze.sha256"),
         (interaction/"relation_evidence"/"scale_evidence_request_v3.json","scale_evidence_request.json"),
-        (interaction/"relation_evidence"/"qwen_scale_evidence_metric_input.json",
-            "qwen_scale_evidence_metric_input.json"),
-        (interaction/"relation_evidence"/"qwen_scale_evidence_metric_input.json.freeze.json",
+        (metric_evidence_input,"qwen_scale_evidence_metric_input.json"),
+        (metric_evidence_input.with_suffix(metric_evidence_input.suffix+".freeze.json"),
             "qwen_scale_evidence_metric_input.json.freeze.json"),
-        (interaction/"relation_evidence"/"qwen_scale_evidence_metric_input.json.freeze.sha256",
+        (metric_evidence_input.with_suffix(metric_evidence_input.suffix+".freeze.sha256"),
             "qwen_scale_evidence_metric_input.json.freeze.sha256"),
+        (adapter_metric_evidence,"qwen_scale_evidence_adapter_selection_input.json"),
         (interaction/"relation_evidence"/"qwen_generation.jsonl","qwen_generation.jsonl"),
         (interaction/"relation_evidence"/"qwen_worker.log","qwen_worker.log"),
         (interaction/"physics_candidate"/"PHYSICS_CANDIDATE_FROZEN.json","PHYSICS_CANDIDATE_FROZEN.json"),
@@ -179,7 +208,8 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
     furniture=evaluation.get("furniture_dimensions",{})
     overall=furniture.get("metrics_all_axes",{})
     by_axis=furniture.get("metrics_by_ground_truth_axis",{})
-    qwen_path=interaction_root/"relation_evidence"/"qwen_scene_relations.json"
+    identity=evaluation.get("identity_mapping_audit",{})
+    skip_reasons=Counter(row.get("reason","unknown") for row in furniture.get("skipped",[]))
     qwen_doc=json.loads(qwen_path.read_text(encoding="utf-8")) if qwen_path.is_file() else {}
     qwen_views=qwen_doc.get("per_view",qwen_doc.get("views",[]))
     if isinstance(qwen_views,dict):qwen_views=list(qwen_views.values())
@@ -187,6 +217,7 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
     class_ids={str(row.get("physical_object_id")) for view in qwen_views if isinstance(view,dict)
         for row in view.get("object_classifications",[]) if isinstance(row,dict) and row.get("physical_object_id")}
     relation_count=sum(len(view.get("relations",[])) for view in qwen_views if isinstance(view,dict))
+    merged_relation_count=qwen_doc.get("n_relations",relation_count)
     missed_count=sum(len(view.get("missed_instance_candidates",[])) for view in qwen_views if isinstance(view,dict))
     rows=[]
     for axis in "LWH":
@@ -206,11 +237,12 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
 
 ## 标定输入与总体结果
 
-- 房间长：**{_n(room_inputs.get('room_length'),3)} m**；房间宽：**{_n(room_inputs.get('room_width'),3)} m**。它们是用户提供的校准输入，不作为独立准确率目标。
+- 房间长：**{_n(room_inputs.get('room_length'),3)} m**（房间局部 x 轴）；房间宽：**{_n(room_inputs.get('room_width'),3)} m**（垂直的房间局部 y 轴）。两者是用户提供的校准输入，不作为独立准确率目标。
 - V3 融合路线：{metric_summary.get('route_family')}；比例尺：**{_n(metric_summary.get('scale_m_per_vggt_unit'),5)} m/VGGT unit**，95% 区间 **{_n((metric_summary.get('scale_ci95') or [None,None])[0],5)}–{_n((metric_summary.get('scale_ci95') or [None,None])[1],5)}**，置信度 **{metric_summary.get('scale_confidence')}**。
-- 输入图像视角：**{len(image_manifest)}**；V3 预测对象：**{len(objects)}**；Qwen 关系：**{relation_count}** 条；交叉视角分类到的唯一物体：**{len(class_ids)}**；未关联目标框建议：**{missed_count}**；Qwen 选入家具先验的唯一对象：**{selected}**。
+- 输入图像视角：**{len(image_manifest)}**；V3 预测对象：**{len(objects)}**；Qwen 逐视角关系观察 **{relation_count}** 条、跨视角合并 **{merged_relation_count}** 条；交叉视角分类到的唯一物体：**{len(class_ids)}**；未关联目标框建议：**{missed_count}**；Qwen 选入家具先验的唯一对象：**{selected}**。
 - 冻结的 evaluator 输入 SHA-256：{freeze_sha}。家具误差来自预测冻结后运行的独立 evaluator；没有用这些误差调参。
 - 房间长宽误差不报告，因为这两项数值参与了尺度标定。
+- 身份映射审核：{identity.get('confirmed_unique_mappings',0)} 个确认的一对一映射，{identity.get('ambiguous_or_unmatched_mappings',0)} 个有歧义或未匹配；可测轴按同物体、同轴、完整、无歧义规则筛选。
 
 ## 独立 evaluator 结果
 
@@ -221,6 +253,8 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
 {chr(10).join(rows)}
 
 MAPE 定义为各匹配轴 abs(prediction - ground_truth) / abs(ground_truth) × 100% 的算术平均。只纳入身份确认、测量完整且无歧义的同物体同轴记录；未纳入项和原因见 independent_evaluation_summary.json。
+
+跳过的 evaluator 行数（按原因）：{dict(skip_reasons)}。身份对应的详细审核见 ground_truth_object_mapping_audit.csv。
 
 ## 每个预测物体
 
