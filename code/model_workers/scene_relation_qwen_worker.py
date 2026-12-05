@@ -389,8 +389,11 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             "\"dimension_line_evidence\":\"line along long walls\"}],\"axis_mapping\":{},\"rationale\":\"...\"}. "
             "Do not infer from area. Do not calculate or output any VGGT scale or furniture dimensions.\n"+
             json.dumps(context,ensure_ascii=False))
-        anchor_response=_ask_base_json(model,prompt,images=[plan_image]) if plan_image is not None \
-            else _ask_base_json(model,prompt)
+        # Anchor/axis association is one of the GRPO tasks, so a promoted
+        # task-specific adapter is active here. General size-range elicitation
+        # and visual subtype classification remain on the base checkpoint.
+        anchor_response=(model.ask_json(prompt,images=[plan_image]) if plan_image is not None
+                         else model.ask_json(prompt))
         if not isinstance(anchor_response,dict):anchor_response={}
         returned=anchor_response.get("room_anchor_candidates",anchor_response.get("anchors",[]))
         if not isinstance(returned,list):
