@@ -16,6 +16,7 @@ import re
 import subprocess
 import sys
 import time
+from contextlib import nullcontext
 from collections import defaultdict
 from pathlib import Path
 
@@ -125,6 +126,15 @@ def _visibility_items(raw: object) -> list[dict]:
     return result
 
 
+def _ask_base_json(model,prompt:str,images=None)->dict:
+    """Use the base checkpoint for tasks the relation/selection LoRA did not train."""
+    wrapped=getattr(model,"model",None)
+    disable=getattr(wrapped,"disable_adapter",None)
+    context=disable() if callable(disable) else nullcontext()
+    with context:
+        return model.ask_json(prompt,images=images) if images is not None else model.ask_json(prompt)
+
+
 def _validate_row(row: dict, known_ids: set[str], view_id: str,
                   observation_by_object: dict[str, str]) -> dict | None:
     subject = row.get("subject_object_id")
@@ -217,7 +227,7 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
             rels=[r for r in rels if r is not None]
             class_response={}
             try:
-                class_response=model.ask_json(CLASSIFY_PROMPT+"\nVIEW CONTEXT:\n"+
+                class_response=_ask_base_json(model,CLASSIFY_PROMPT+"\nVIEW CONTEXT:\n"+
                     json.dumps(prompt_context,ensure_ascii=False),images=[image])
             except Exception as exc:
                 failures.append({"view_id":view_id,"stage":"object_classification",
@@ -249,7 +259,7 @@ def _review_views(model, active_views, rows_by_view, image_rows, blind_root):
                     "or coordinates. Allowed categories: "+", ".join(sorted(OBJECT_CATEGORIES))+
                     ".\n"+json.dumps(retry_context,ensure_ascii=False))
                 try:
-                    retry_response=model.ask_json(retry_prompt,images=[image])
+                    retry_response=_ask_base_json(model,retry_prompt,images=[image])
                     retry_rows=retry_response.get("object_classifications",[]) if isinstance(retry_response,dict) else []
                     if isinstance(retry_rows,dict):
                         retry_rows=[{"physical_object_id":oid,**value} if isinstance(value,dict)
@@ -379,8 +389,8 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             "\"dimension_line_evidence\":\"line along long walls\"}],\"axis_mapping\":{},\"rationale\":\"...\"}. "
             "Do not infer from area. Do not calculate or output any VGGT scale or furniture dimensions.\n"+
             json.dumps(context,ensure_ascii=False))
-        anchor_response=(model.ask_json(prompt,images=[plan_image]) if plan_image is not None
-                         else model.ask_json(prompt))
+        anchor_response=_ask_base_json(model,prompt,images=[plan_image]) if plan_image is not None \
+            else _ask_base_json(model,prompt)
         if not isinstance(anchor_response,dict):anchor_response={}
         returned=anchor_response.get("room_anchor_candidates",anchor_response.get("anchors",[]))
         if not isinstance(returned,list):
@@ -468,7 +478,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
                     "\"rationale\":\"brief basis\"}]}. Do not output scale, VGGT-unit conversion, "
                     "object-specific dimensions, or coordinates.\n"+json.dumps(size_context,ensure_ascii=False))
                 try:
-                    size_response=model.ask_json(size_prompt)
+                    size_response=_ask_base_json(model,size_prompt)
                     if not isinstance(size_response,dict):size_response={}
                     if forbidden.intersection(size_response):
                         raise ValueError("Qwen prior response included a forbidden scale or object-size field")
@@ -525,6 +535,8 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             "rules":["Each physical_object_id contributes once.","Prefer full visibility.",
                 "Partial objects are lower weight and usable only when enough axes remain observable.",
                 "Never select occluded or unknown objects.",
+                "If at least one listed object is full-visible, has a valid Qwen prior, and has positive L/W/H extents, include at least one such ID; a single clear full object may support a low-confidence approximate scale.",
+                "Do not abstain only because other candidates are partial; choose relative_only when no full-visible candidate meets the evidence conditions.",
                 "Use a Qwen-emitted typical/plausible size prior for each selected subtype.",
                 "Do not use VGGT relative extents to choose the prior range.",
                 "Horizontal L/W may swap; H stays vertical.",

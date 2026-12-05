@@ -14,7 +14,7 @@ from PIL import Image
 REPO=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(REPO/"code"))
 
-from model_workers.scene_relation_qwen_worker import _review_metric_scale, _review_views
+from model_workers.scene_relation_qwen_worker import _ask_base_json, _review_metric_scale, _review_views
 from metric_scale.v21_cuboid_meter import scale_all_edges
 from metric_scale.v21_cuboid_meter import solve_room_width_only
 from metric_scale.v22_length_anchor import solve_room_length
@@ -26,8 +26,10 @@ from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
 from v3_rl.run_metric_scale import run as run_metric_scale
 from v3_rl.split_public_train_by_scene import split_public_train
 from v3_rl.enrich_scale_evidence_visibility import enrich as enrich_scale_visibility
+from v3_rl.train_v3_relation_grpo import _effective_prompt_text
 import v3_rl.run_metric_scale as metric_scale_module
 from prepare_v3_evaluator_input import prepare_v3_evaluator_input
+from build_v3_office235_delivery import build_delivery
 
 
 def _object(oid="desk",category="desk",visibility="full"):
@@ -47,6 +49,29 @@ def _priors(scale=0.5):
 
 
 class FloorplanEvidenceTests(unittest.TestCase):
+    def test_qwen_base_knowledge_calls_temporarily_disable_relation_adapter(self):
+        from contextlib import contextmanager
+        class Wrapped:
+            disabled=False
+            @contextmanager
+            def disable_adapter(self):
+                self.disabled=True
+                try:yield
+                finally:self.disabled=False
+        class FakeQwen:
+            def __init__(self):self.model=Wrapped()
+            def ask_json(self,prompt,images=None):return {"base_active":self.model.disabled}
+        model=FakeQwen();result=_ask_base_json(model,"size prior prompt")
+        self.assertTrue(result["base_active"])
+        self.assertFalse(model.model.disabled)
+
+    def test_grpo_selection_prompt_prefers_one_clear_full_object_before_abstaining(self):
+        prompt=_effective_prompt_text({"task_type":"furniture_prior_scale_selection","prompt":"select evidence"})
+        self.assertIn("full-visible",prompt)
+        self.assertIn("One full object",prompt)
+        self.assertIn("relative_only",prompt)
+        self.assertEqual(_effective_prompt_text({"task_type":"scene_relation","prompt":"relations"}),"relations")
+
     def test_visibility_enrichment_joins_frozen_qwen_per_view_evidence(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:
@@ -272,6 +297,70 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_office235_delivery_bundles_viewer_inputs_predictions_and_matched_errors(self):
+        import csv,hashlib
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);metric=root/"metric";evin=root/"eval_in";evout=root/"eval_out"
+            project=root/"project";blind=project/"blind_input"/"normalized_images";blind.mkdir(parents=True)
+            run=root/"run";run.mkdir();metric.mkdir();evin.mkdir();evout.mkdir()
+            image=blind/"view.jpg";Image.new("RGB",(8,8),"white").save(image)
+            image_sha=hashlib.sha256(image.read_bytes()).hexdigest()
+            with (project/"inference_image_list.csv").open("w",newline="",encoding="utf-8") as stream:
+                writer=csv.DictWriter(stream,fieldnames=["observation_id","source_kind","original_path",
+                    "normalized_path","normalized_sha256"]);writer.writeheader()
+                writer.writerow({"observation_id":"view1","source_kind":"still",
+                    "original_path":"static/view.jpg","normalized_path":"normalized_images/view.jpg",
+                    "normalized_sha256":image_sha})
+            prediction={"scale_source":"room_anchor+furniture_prior","scale_confidence":"low","objects":[{
+                "physical_object_id":"desk1","category":"desk","estimated_dimensions_m":{"L":1.2,"W":.6,"H":.75}}]}
+            (metric/"predictions_metric.json").write_text(json.dumps(prediction))
+            (metric/"v3_metric_scale_summary.json").write_text(json.dumps({
+                "route_family":"room_anchor+furniture_prior","scale_m_per_vggt_unit":2.89,
+                "scale_ci95":[2.5,3.2],"scale_confidence":"low",
+                "room_dimensions_m":{"room_length":4.77,"room_width":3.035},
+                "qwen_selected_object_ids":["desk1"]}))
+            for name,content in (("object_metric_dimensions.json","{}"),("object_axis_segments_metric.json","{}"),
+                ("scale_route.json","{}"),("scale_fusion_diagnostics.json","{}"),
+                ("V3_METRIC_PREDICTIONS_FROZEN.json","{}"),("V3_METRIC_PREDICTIONS_FROZEN.sha256",""),
+                ("viewer_v3_metric.html","<html>3d</html>"),("viewer_v3_metric_manifest.json","{}")):
+                (metric/name).write_text(content)
+            with (evin/"furniture_dimensions.csv").open("w",newline="",encoding="utf-8-sig") as stream:
+                writer=csv.DictWriter(stream,fieldnames=["physical_object_id","L","W","H"]);writer.writeheader()
+                writer.writerow({"physical_object_id":"desk1","L":1.2,"W":.6,"H":.75})
+            (evin/"candidate_v3_evaluation_provenance.json").write_text("{}")
+            frozen_files=[]
+            for name in ("furniture_dimensions.csv","candidate_v3_evaluation_provenance.json"):
+                path=evin/name;frozen_files.append({"relative_path":name,"bytes":path.stat().st_size,
+                    "sha256":hashlib.sha256(path.read_bytes()).hexdigest()})
+            freeze=evin/"FINAL_PREDICTIONS_FROZEN.json"
+            freeze.write_text(json.dumps({"prediction_files":frozen_files}))
+            freeze_sha=hashlib.sha256(freeze.read_bytes()).hexdigest()
+            (evin/"FINAL_PREDICTIONS_FROZEN.sha256").write_text(freeze_sha+"  FINAL_PREDICTIONS_FROZEN.json\n")
+            report={"prediction_freeze_sha256":freeze_sha,"ground_truth_used_for_inference":False,
+                "furniture_dimensions":{"metrics_all_axes":{"n":1,"MAE":.02,"MAPE_percent":2.0,"RMSE":.02},
+                    "metrics_by_ground_truth_axis":{"L":{"n":1,"MAE":.02,"MAPE_percent":2.0,"RMSE":.02},
+                        "W":{"n":0},"H":{"n":0}}}}
+            (evout/"evaluation_report.json").write_text(json.dumps(report))
+            with (evout/"furniture_dimensions_evaluated.csv").open("w",newline="",encoding="utf-8-sig") as stream:
+                writer=csv.DictWriter(stream,fieldnames=["physical_object_id","prediction_physical_object_id",
+                    "measurement_axis","prediction_axis","prediction_m","ground_truth_m",
+                    "absolute_error_cm","relative_error_percent"]);writer.writeheader()
+                writer.writerow({"physical_object_id":"gt_desk","prediction_physical_object_id":"desk1",
+                    "measurement_axis":"L","prediction_axis":"L","prediction_m":1.2,"ground_truth_m":1.18,
+                    "absolute_error_cm":2.0,"relative_error_percent":1.69})
+            out=root/"delivery"
+            result=build_delivery(metric,evin,evout,project,out,run)
+            report_text=(out/"README_Office235_V3.md").read_text()
+            viewer_exists=(out/"viewer_v3_metric.html").is_file()
+            with (out/"furniture_predictions_and_errors.csv").open(encoding="utf-8-sig",newline="") as stream:
+                combined=list(csv.DictReader(stream))
+        self.assertEqual(result["input_image_count"],1)
+        self.assertTrue(viewer_exists)
+        self.assertIn("4.770 m",report_text)
+        self.assertIn("3.035 m",report_text)
+        self.assertEqual(combined[0]["ground_truth_object_id_L"],"gt_desk")
+        self.assertFalse((out/"ground_truth_measurements.csv").exists())
+
     def test_v3_evaluator_package_freezes_furniture_but_excludes_room_calibration_target(self):
         import hashlib
         with tempfile.TemporaryDirectory() as tmp:

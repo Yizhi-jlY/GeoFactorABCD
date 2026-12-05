@@ -260,13 +260,25 @@ def _apply_template(processor,messages,add_generation_prompt:bool):
     except TypeError:return processor.apply_chat_template(messages,add_generation_prompt=add_generation_prompt,**kwargs)
 
 
+def _effective_prompt_text(row:dict)->str:
+    prompt=str(row.get("prompt",""))
+    if row.get("task_type")=="furniture_prior_scale_selection":
+        prompt+=("\nDecision rule: if at least one listed object is full-visible, has a valid prior with "
+            "sample_count >= 2, and has positive L/W/H relative extents, select at least one such object ID "
+            "and choose furniture_prior. One full object can support a low-confidence approximate scale; "
+            "do not abstain only because other candidates are partial. Partial objects may be added with lower "
+            "weight when enough axes remain visible. Choose relative_only when no full-visible candidate meets "
+            "these conditions.")
+    return prompt
+
+
 def _messages_for(row:dict,image_root:Path):
     from PIL import Image
     content=[];opened=[]
     for image in row.get("images",[]):
         path=image_root/image
         im=Image.open(path).convert("RGB");opened.append(im);content.append({"type":"image","image":im})
-    content.append({"type":"text","text":row["prompt"]})
+    content.append({"type":"text","text":_effective_prompt_text(row)})
     return [{"role":"user","content":content}],opened
 
 
@@ -396,13 +408,25 @@ def train(args)->dict:
                 else:
                     row=rng.choice(buckets[task])
                 model.eval();samples=[]
-                for _ in range(args.num_generations):
-                    text,full,prompt_len,old_logp,ref_logp=_generate(model,processor,row,image_root,args,torch)
-                    score,details=reward_for(text,row)
-                    samples.append({"text":text,"full":full,"prompt_len":prompt_len,
-                        "old_logp":old_logp,"ref_logp":ref_logp,"reward":score,"reward_details":details})
-                rewards=np.asarray([s["reward"] for s in samples],dtype=np.float32)
-                std=float(rewards.std());mean=float(rewards.mean())
+                base_temperature=float(args.temperature);base_top_p=float(args.top_p)
+                exploration_attempts=0;temperature_used=base_temperature;top_p_used=base_top_p
+                for attempt in range(max(0,int(args.zero_variance_retries))+1):
+                    exploration_attempts=attempt+1
+                    temperature_used=min(float(args.exploration_temperature_max),
+                        base_temperature+float(args.exploration_temperature_step)*attempt)
+                    top_p_used=min(1.0,base_top_p+.03*attempt)
+                    args.temperature=temperature_used;args.top_p=top_p_used
+                    samples=[]
+                    for _ in range(args.num_generations):
+                        text,full,prompt_len,old_logp,ref_logp=_generate(model,processor,row,image_root,args,torch)
+                        score,details=reward_for(text,row)
+                        samples.append({"text":text,"full":full,"prompt_len":prompt_len,
+                            "old_logp":old_logp,"ref_logp":ref_logp,"reward":score,"reward_details":details})
+                    rewards=np.asarray([s["reward"] for s in samples],dtype=np.float32)
+                    std=float(rewards.std());mean=float(rewards.mean())
+                    saturated=_saturated_success(task,[s["reward_details"] for s in samples])
+                    if std>1e-8 or saturated:break
+                args.temperature=base_temperature;args.top_p=base_top_p
                 advantages=(rewards-mean)/(std+1e-6) if std>1e-8 else np.zeros_like(rewards)
                 optimizer.zero_grad(set_to_none=True);losses=[]
                 if std<=1e-8:
@@ -412,13 +436,16 @@ def train(args)->dict:
                         "reward_mean":mean,"reward_std":std,"loss_mean":0.0,"gradient_norm":0.0,
                         "peak_vram_gib":round(torch.cuda.max_memory_allocated()/2**30,3),
                         "elapsed_s":round(time.time()-start,2),"num_generations":args.num_generations,
+                        "exploration_attempts":exploration_attempts,"temperature_used":temperature_used,
+                        "top_p_used":top_p_used,
                         "update_applied":False,"saturated_correct_no_update":saturated,
                         "reward_details":reward_details,
                         "reason":"reward saturated correctly" if saturated else "group rewards had zero variance"}
                     log.write(json.dumps(rec,ensure_ascii=False)+"\n");log.flush();records.append(rec)
                     roll.write(json.dumps({"step":step,"scene_id":row.get("scene_id"),"task_type":row.get("task_type"),
                         "rewards":[s["reward"] for s in samples],"reward_details":[s["reward_details"] for s in samples],
-                        "completions":[s["text"] for s in samples]},ensure_ascii=False)+"\n");roll.flush()
+                        "completions":[s["text"] for s in samples],"exploration_attempts":exploration_attempts,
+                        "temperature_used":temperature_used,"top_p_used":top_p_used},ensure_ascii=False)+"\n");roll.flush()
                     print(rec,flush=True);continue
                 for sample,adv in zip(samples,advantages):
                     curr=_seq_logp(model,sample["full"],sample["prompt_len"],True,torch)
@@ -439,11 +466,14 @@ def train(args)->dict:
                     "reward_mean":mean,"reward_std":std,"loss_mean":sum(losses)/len(losses),
                     "gradient_norm":grad_norm,"peak_vram_gib":round(torch.cuda.max_memory_allocated()/2**30,3),
                     "elapsed_s":round(time.time()-start,2),"num_generations":args.num_generations,
+                    "exploration_attempts":exploration_attempts,"temperature_used":temperature_used,
+                    "top_p_used":top_p_used,
                     "update_applied":True,"saturated_correct_no_update":False}
                 log.write(json.dumps(rec,ensure_ascii=False)+"\n");log.flush();records.append(rec)
                 roll.write(json.dumps({"step":step,"scene_id":row.get("scene_id"),"task_type":row.get("task_type"),
                     "rewards":[s["reward"] for s in samples],"reward_details":[s["reward_details"] for s in samples],
-                    "completions":[s["text"] for s in samples]},ensure_ascii=False)+"\n");roll.flush()
+                    "completions":[s["text"] for s in samples],"exploration_attempts":exploration_attempts,
+                    "temperature_used":temperature_used,"top_p_used":top_p_used},ensure_ascii=False)+"\n");roll.flush()
                 print(rec,flush=True)
         model.save_pretrained(out/"adapter");processor.save_pretrained(out/"processor")
         successful_steps=sum(bool(r.get("update_applied")) for r in records)
@@ -458,7 +488,9 @@ def train(args)->dict:
             "dataset_manifest_sha256":_sha256(dataset_manifest) if dataset_manifest.is_file() else None,
             "train_scene_ids":sorted({r.get("scene_id") for r in rows}),"train_row_count":len(rows),
             "training_steps":args.steps,"num_generations":args.num_generations,
-            "relation_sampling":args.relation_sampling,
+            "relation_sampling":args.relation_sampling,"zero_variance_retries":args.zero_variance_retries,
+            "exploration_temperature_step":args.exploration_temperature_step,
+            "exploration_temperature_max":args.exploration_temperature_max,
             "lora_rank":args.lora_rank,"lora_target_modules":target_modules,
             "trainable_parameters":trainable_count,"base_parameters":base_count,
             "gpu":{"index":gpu["index"],"free_mib_at_start":gpu["free_mib"],"total_mib":gpu["total_mib"]},
@@ -490,6 +522,9 @@ def main()->int:
     ap.add_argument("--clip-epsilon",type=float,default=.2);ap.add_argument("--max-grad-norm",type=float,default=1.0)
     ap.add_argument("--max-new-tokens",type=int,default=192);ap.add_argument("--max-pixels",type=int,default=256*192)
     ap.add_argument("--temperature",type=float,default=.7);ap.add_argument("--top-p",type=float,default=.9)
+    ap.add_argument("--zero-variance-retries",type=int,default=2)
+    ap.add_argument("--exploration-temperature-step",type=float,default=.35)
+    ap.add_argument("--exploration-temperature-max",type=float,default=2.0)
     ap.add_argument("--min-free-mib",type=int,default=32768);ap.add_argument("--wait-hours",type=float,default=12)
     ap.add_argument("--seed",type=int,default=42);ap.add_argument("--forbidden-scene-ids",nargs="*",default=[])
     args=ap.parse_args();manifest=train(args)
