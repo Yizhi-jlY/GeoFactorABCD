@@ -33,9 +33,15 @@ The current V2.5 implementation does not contain Qwen-to-3D iterative feedback, 
 
 An isolated optional V3 candidate adapter for VGGT-SLAM 2.0, relation-aware mask-supported refitting, 3D-to-2D diagnostics, and fixed-camera reprojection gating is documented in [`docs/V3_GEOMETRY_REFINEMENT_VGGT_SLAM.md`](docs/V3_GEOMETRY_REFINEMENT_VGGT_SLAM.md). It writes a separate frozen candidate and does not change the V2.5 or V3 baseline workflow by default.
 
-## V3.1 all-object error review
+## V3.1 all-object error review (frozen lineage)
 
 `code/v3_1/all_object_error_review.py` reads only a SHA-256-frozen V3 prediction and post-freeze measurement/mapping files. It emits exactly one row for every predicted physical object, with per-axis errors and object MAPE when a reviewed one-to-one mapping and complete measured dimensions exist. Unmeasured or ambiguous items remain visible with a null MAPE and an explicit reason. The V3.1 review excludes room dimensions used as calibration anchors and never changes predictions.
+
+## V3.2 automatic metric-scale release
+
+The current versioned metric workflow is in [`code/v3_2`](code/v3_2/README.md). It supports Qwen-read floorplan dimensions, Qwen furniture-size priors, image-only MapAnything candidates, route-conflict reporting, a single shared VGGT-to-metre scale, and SHA-256-frozen per-object dimension/MAPE reviews. It can replay frozen V3.1 inputs while emitting V3.2 protocol and freeze identifiers; the V3.1 code and predictions remain unchanged.
+
+Office235 is treated as development data. Its fitted scale and MAPE are in-sample development results, not independent test accuracy. The V3.2 release does not include private room/media/measurement data, model weights, or run outputs, and does not claim new end-to-end upstream image inference.
 
 ## Metric input template
 

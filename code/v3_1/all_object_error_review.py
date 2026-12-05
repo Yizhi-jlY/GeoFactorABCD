@@ -17,6 +17,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+from metric_dimensions import canonical_relative_dimensions
+
 
 AXES = ("L", "W", "H")
 METRE_UNITS = {"m", "meter", "metre", "meters", "metres"}
@@ -48,40 +50,33 @@ def _float(value: Any) -> float | None:
 
 
 def _verify_prediction_freeze(root: Path) -> tuple[dict[str, Any], str]:
-    metric_freeze_path = root / "V3_METRIC_PREDICTIONS_FROZEN.json"
-    metric_sidecar_path = root / "V3_METRIC_PREDICTIONS_FROZEN.sha256"
-    if metric_freeze_path.is_file() and metric_sidecar_path.is_file():
-        freeze_sha = _sha256(metric_freeze_path)
-        if metric_sidecar_path.read_text(encoding="ascii").split()[0] != freeze_sha:
-            raise RuntimeError("V3 metric freeze SHA-256 sidecar mismatch")
-        freeze = json.loads(metric_freeze_path.read_text(encoding="utf-8"))
+    freeze_specs = (
+        ("V3_METRIC_PREDICTIONS_FROZEN.json", "V3_METRIC_PREDICTIONS_FROZEN.sha256", "files"),
+        ("V3_1_IMAGE_ONLY_METRIC_CANDIDATE_FROZEN.json", "V3_1_IMAGE_ONLY_METRIC_CANDIDATE_FROZEN.sha256", "files"),
+        ("V3_1_QWEN_PRIOR_METRIC_CANDIDATE_FROZEN.json", "V3_1_QWEN_PRIOR_METRIC_CANDIDATE_FROZEN.sha256", "files"),
+        ("V3_1_MAPANYTHING_CANDIDATE_FROZEN.json", "V3_1_MAPANYTHING_CANDIDATE_FROZEN.sha256", "files"),
+        ("FINAL_PREDICTIONS_FROZEN.json", "FINAL_PREDICTIONS_FROZEN.sha256", "prediction_files"),
+    )
+    for freeze_name, sidecar_name, list_key in freeze_specs:
+        freeze_path = root / freeze_name
+        sidecar_path = root / sidecar_name
+        if not freeze_path.is_file() or not sidecar_path.is_file():
+            continue
+        freeze_sha = _sha256(freeze_path)
+        if sidecar_path.read_text(encoding="ascii").split()[0] != freeze_sha:
+            raise RuntimeError(f"prediction freeze SHA-256 sidecar mismatch: {freeze_name}")
+        freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
         changed = []
-        for item in freeze.get("files", []):
-            source = root / item["path"]
+        for item in freeze.get(list_key, []):
+            relative = item.get("path", item.get("relative_path", ""))
+            source = root / relative
             if (not source.is_file() or source.stat().st_size != item.get("bytes")
                     or _sha256(source) != item.get("sha256")):
-                changed.append(item.get("path"))
+                changed.append(relative)
         if changed:
-            raise RuntimeError(f"frozen V3 metric files changed: {changed[:10]}")
+            raise RuntimeError(f"frozen prediction files changed: {changed[:10]}")
         return freeze, freeze_sha
-
-    freeze_path = root / "FINAL_PREDICTIONS_FROZEN.json"
-    sidecar_path = root / "FINAL_PREDICTIONS_FROZEN.sha256"
-    if not freeze_path.is_file() or not sidecar_path.is_file():
-        raise RuntimeError("V3.1 review requires a frozen prediction package")
-    freeze_sha = _sha256(freeze_path)
-    if sidecar_path.read_text(encoding="ascii").split()[0] != freeze_sha:
-        raise RuntimeError("prediction freeze SHA-256 sidecar mismatch")
-    freeze = json.loads(freeze_path.read_text(encoding="utf-8"))
-    changed = []
-    for item in freeze.get("prediction_files", []):
-        source = root / item["relative_path"]
-        if (not source.is_file() or source.stat().st_size != item.get("bytes")
-                or _sha256(source) != item.get("sha256")):
-            changed.append(item.get("relative_path"))
-    if changed:
-        raise RuntimeError(f"frozen prediction files changed: {changed[:10]}")
-    return freeze, freeze_sha
+    raise RuntimeError("V3.1 review requires a frozen V3 metric, image-only, Qwen-prior, MapAnything, or prediction package")
 
 
 def _ground_truth_index(rows: list[dict[str, str]]) -> dict[str, list[dict[str, str]]]:
@@ -316,6 +311,8 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
     prediction_doc = json.loads(prediction_path.read_text(encoding="utf-8"))
     if prediction_doc.get("ground_truth_used") is not False:
         raise RuntimeError("frozen prediction must assert ground_truth_used=false")
+    development_tuned = bool(freeze.get("office235_development_labels_used_for_scale_tuning")
+        or prediction_doc.get("office235_development_labels_used_for_scale_tuning"))
     predictions = prediction_doc.get("objects", [])
     prediction_ids = [str(row.get("physical_object_id", "")).strip() for row in predictions]
     if not predictions or any(not value for value in prediction_ids) or len(prediction_ids) != len(set(prediction_ids)):
@@ -354,6 +351,7 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
     unique_map, gt_ids_by_prediction, map_by_gt = _confirmed_map_by_prediction(effective_map_rows)
 
     object_rows: list[dict[str, Any]] = []
+    metric_scale = _float(prediction_doc.get("scale_m_per_vggt_unit"))
     for prediction in predictions:
         pred_id = str(prediction["physical_object_id"])
         candidates = sorted(set(gt_ids_by_prediction.get(pred_id, [])))
@@ -374,12 +372,20 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
             category_candidates = _ground_truth_candidates(prediction, gt_by_id)
             if category_candidates:
                 mapping_status = "unresolved_ground_truth_candidates"
-        object_rows.append(_score_object(prediction, gt_by_id.get(gt_id, []) if gt_id else [],
+        relative_dimensions, relative_sources = canonical_relative_dimensions(prediction)
+        scoring_prediction = {**prediction, "relative_dimensions": relative_dimensions}
+        if metric_scale is not None and metric_scale > 0:
+            original_dimensions = prediction.get("estimated_dimensions_m") or {}
+            scoring_prediction["estimated_dimensions_m"] = {
+                axis: relative_dimensions[axis] * metric_scale if relative_dimensions[axis] is not None
+                else _float(original_dimensions.get(axis)) for axis in AXES}
+        object_rows.append(_score_object(scoring_prediction, gt_by_id.get(gt_id, []) if gt_id else [],
             map_row, gt_id, "ambiguous" if mapping_status == "ambiguous_multiple_ground_truth_objects" else
             "ambiguous" if mapping_status == "unresolved_ground_truth_candidates" else
             "unmapped" if mapping_status == "unmapped" else mapping_status,
-            _float(prediction_doc.get("scale_m_per_vggt_unit"))))
+            metric_scale))
         object_rows[-1]["identity_mapping_status"] = mapping_status
+        object_rows[-1]["relative_dimension_source_by_axis"] = relative_sources
         object_rows[-1]["ground_truth_candidate_ids"] = (category_candidates if mapping_status == "unresolved_ground_truth_candidates"
             else candidates if mapping_status == "ambiguous_multiple_ground_truth_objects" else [])
 
@@ -440,6 +446,11 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
         "prediction_file_sha256": _sha256(prediction_path),
         "ground_truth_used_for_inference": False,
         "prediction_files_modified": False,
+        "data_split": "Office235_development" if development_tuned else "Office235_development_postfreeze_review",
+        "office235_development_labels_used_for_scale_tuning": development_tuned,
+        # A post-freeze review is not automatically an independent test. This
+        # office has explicitly been assigned to the development split.
+        "independent_test_result": False,
         "predicted_object_count": len(object_rows),
         "objects_with_MAPE": len(scored_objects),
         "objects_without_computable_MAPE": len(object_rows) - len(scored_objects),
@@ -454,6 +465,7 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
         "RMSE_m": math.sqrt(sum(value*value for value in all_axis_errors) / len(all_axis_errors)) if all_axis_errors else None,
         "MAPE_by_axis": axis_mape,
         "room_dimensions_excluded_from_independent_error": True,
+        "relative_geometry_source_policy": "use dimensions.observed_extent_relative for reprojection_refined axes; stale relative_dimensions values are not scored",
         "missing_ground_truth_is_null_not_imputed": True,
         "identity_map_override_policy": "only an explicit confirmed one-to-one mapping reviewed after prediction freeze may resolve a row-level pre-review ambiguous match_status; measurement ambiguity/incompleteness still excludes the row",
         "ground_truth_source_sha256": {
@@ -472,7 +484,9 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
     )
     fields = [
         "physical_object_id", "object_name", "category", "ground_truth_physical_object_id",
-        "identity_mapping_status", "review_status", "predicted_L_m", "ground_truth_L_m", "L_error_cm", "L_MAPE_percent",
+        "identity_mapping_status", "review_status", "relative_L_vggt_units", "relative_W_vggt_units",
+        "relative_H_vggt_units", "relative_dimension_source_by_axis",
+        "predicted_L_m", "ground_truth_L_m", "L_error_cm", "L_MAPE_percent",
         "predicted_W_m", "ground_truth_W_m", "W_error_cm", "W_MAPE_percent",
         "predicted_H_m", "ground_truth_H_m", "H_error_cm", "H_MAPE_percent",
         "object_MAPE_percent", "scored_axis_count", "MAE_m", "RMSE_m", "noncanonical_ground_truth_axes",
@@ -486,9 +500,12 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
                 "category": row["category"], "ground_truth_physical_object_id": row["ground_truth_physical_object_id"],
                 "identity_mapping_status": row["identity_mapping_status"], "review_status": row["review_status"],
                 "object_MAPE_percent": row["MAPE_percent"], "scored_axis_count": row["scored_axis_count"],
+                "relative_dimension_source_by_axis": json.dumps(row["relative_dimension_source_by_axis"], ensure_ascii=False),
                 "MAE_m": row["MAE_m"], "RMSE_m": row["RMSE_m"],
                 "noncanonical_ground_truth_axes": ";".join(row["noncanonical_ground_truth_axes"]),
                 "ground_truth_candidate_ids": ";".join(row["ground_truth_candidate_ids"])}
+            for axis in AXES:
+                flat[f"relative_{axis}_vggt_units"] = row["relative_dimensions_vggt_units"].get(axis)
             for axis in AXES:
                 detail = row["axis_errors"][axis]
                 flat[f"predicted_{axis}_m"] = detail.get("prediction_m")
@@ -514,6 +531,7 @@ def review_all_objects(prediction_root: Path, ground_truth_root: Path, out: Path
         f"- 可比较尺寸轴: {len(scored_axes)}；轴宏平均 MAPE: {summary['axis_macro_MAPE_percent']:.2f}%" if summary["axis_macro_MAPE_percent"] is not None else "- 可比较尺寸轴: 0。",
         "- 未测量、身份映射不唯一、测量轴不对应或存在冲突的对象均保留在 CSV 中，误差字段为空；不会按先验补出真实值。",
         "- 房间长宽是校准输入，已从独立误差中排除。",
+        "- Office235 实测值用于本候选调参时，本报告明确标为开发分数，不视为独立测试结果。" if development_tuned else "- Office235 本次实测值只用于冻结后的误差审阅。",
         "",
         "完整逐对象轴误差见 `all_object_error_review.csv`；真实值映射覆盖见 `ground_truth_coverage.csv`。",
         "本审阅只读冻结预测，不修改预测文件。",

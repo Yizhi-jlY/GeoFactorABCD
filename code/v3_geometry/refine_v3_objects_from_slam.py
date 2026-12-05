@@ -28,6 +28,7 @@ if str(CODE_ROOT) not in sys.path:
     sys.path.insert(0, str(CODE_ROOT))
 
 from geometry_core import pad_transform, robust_obb, transform_mask_to_network, wall_plane_lwh_mapping
+from planar_aspect_refinement import refine_planar_aspect
 
 
 def _sha256(path: Path) -> str:
@@ -61,6 +62,19 @@ def _verify_freeze(root: Path, stem: str) -> tuple[dict[str,Any],str]:
 def _sample_indices(n:int,max_n:int)->np.ndarray:
     if n<=max_n:return np.arange(n,dtype=np.int64)
     return np.linspace(0,n-1,max_n).astype(np.int64)
+
+
+def _full_extent_view(view:dict[str,Any])->bool:
+    direct_qwen_full=str(view.get("qwen_instance_visible","")).strip().lower()=="full"
+    return (bool(view.get("full_visible")) or direct_qwen_full) and not view.get("relation_occluded") and not view.get("truncated")
+
+
+def _silhouette_evidence_view(view:dict[str,Any])->bool:
+    """Partial/cropped masks constrain visible 2D silhouette; occluded masks do not."""
+    if view.get("relation_occluded"):return False
+    if view.get("full_visible"):return True
+    states={str(view.get("visibility","")).strip().lower(),str(view.get("qwen_instance_visible","")).strip().lower()}
+    return bool(states & {"full","partial"})
 
 
 def _fit_similarity(src: np.ndarray,dst: np.ndarray,iterations:int=4)->dict[str,Any]:
@@ -265,6 +279,207 @@ def _leave_one_group_out(base_records:list[dict[str,Any]],candidate_records:list
     return {"baseline":aggregate(base_rows),"candidate_filtered":aggregate(candidate_rows)}
 
 
+def _box_silhouette_metrics(box:dict[str,Any]|None,target_views:list[dict[str,Any]],
+                            cameras:dict[str,dict[str,Any]])->dict[str,Any]:
+    """Measure symmetric 2D mask coverage of a projected 3D box on full views."""
+    if not box or not isinstance(box.get("center"),list):
+        return {"view_count":0,"median_silhouette_iou":None,"median_mask_coverage":None}
+    center=np.asarray(box["center"],dtype=np.float64).reshape(-1)
+    axes=box.get("local_axes") or {}; extents=box.get("observed_extent") or {}
+    if center.size!=3 or not np.isfinite(center).all():
+        return {"view_count":0,"median_silhouette_iou":None,"median_mask_coverage":None}
+    vectors={}; lengths={}
+    for axis in "LWH":
+        vector=np.asarray(axes.get(axis,[]),dtype=np.float64).reshape(-1)
+        if vector.size==2:vector=np.r_[vector,0.0]
+        if vector.size!=3 or not np.isfinite(vector).all() or np.linalg.norm(vector)<1e-8:
+            if axis=="W" and "L" in vectors and "H" in vectors:
+                vector=np.cross(vectors["L"],vectors["H"])
+            else:
+                return {"view_count":0,"median_silhouette_iou":None,"median_mask_coverage":None}
+        vector=vector/max(float(np.linalg.norm(vector)),1e-8)
+        extent=extents.get(axis)
+        try: extent=float(extent)
+        except (TypeError,ValueError): extent=None
+        # Wall-plane candidates have no observable depth. A 5 mm slab gives
+        # their 2D projection a stable polygon without claiming thickness.
+        if extent is None or not math.isfinite(extent) or extent<=0:
+            if axis=="W":extent=.005
+            else:return {"view_count":0,"median_silhouette_iou":None,"median_mask_coverage":None}
+        vectors[axis]=vector;lengths[axis]=extent
+    signs=np.asarray([[-1 if bits&(1<<axis_index)==0 else 1 for axis_index in range(3)]
+        for bits in range(8)],dtype=np.float64)
+    corners=center[None,:]+sum((signs[:,i,None]*.5*lengths[axis]*vectors[axis][None,:]
+        for i,axis in enumerate("LWH")),start=np.zeros((8,3),dtype=np.float64))
+    ious=[];coverages=[];view_ids=[]
+    for target in target_views:
+        if not _silhouette_evidence_view(target):
+            continue
+        view_id=str(target.get("view_id","")); camera=cameras.get(view_id)
+        mask=np.asarray(target.get("mask"),dtype=bool)
+        if camera is None or mask.ndim!=2 or int(mask.sum())<16:
+            continue
+        E=np.asarray(camera.get("E"),dtype=np.float64);K=np.asarray(camera.get("K"),dtype=np.float64)
+        if E.shape!=(3,4) or K.shape!=(3,3):
+            continue
+        cam=corners@E[:,:3].T+E[:,3]
+        in_front=np.isfinite(cam).all(axis=1)&(cam[:,2]>.02)
+        if int(in_front.sum())<4:
+            continue
+        cam=cam[in_front]; z=cam[:,2]
+        uv=np.column_stack((K[0,0]*cam[:,0]/z+K[0,2],K[1,1]*cam[:,1]/z+K[1,2]))
+        h,w=mask.shape
+        hull=cv2.convexHull(np.rint(np.clip(uv,-4*max(h,w),5*max(h,w))).astype(np.int32))
+        projected=np.zeros((h,w),dtype=np.uint8)
+        cv2.fillConvexPoly(projected,hull,1)
+        projected=projected.astype(bool)
+        inter=int(np.logical_and(projected,mask).sum())
+        union=int(np.logical_or(projected,mask).sum())
+        if inter==0 or union==0:
+            continue
+        ious.append(inter/union);coverages.append(inter/max(int(mask.sum()),1));view_ids.append(view_id)
+    return {"view_count":len(ious),"view_ids":view_ids,
+        "median_silhouette_iou":float(np.median(ious)) if ious else None,
+        "mean_silhouette_iou":float(np.mean(ious)) if ious else None,
+        "median_mask_coverage":float(np.median(coverages)) if coverages else None,
+        "mean_mask_coverage":float(np.mean(coverages)) if coverages else None}
+
+
+def _optimize_box_extents_to_masks(box:dict[str,Any],target_views:list[dict[str,Any]],
+                                   cameras:dict[str,dict[str,Any]],
+                                   axes_to_optimize:tuple[str,...]|None=None)->tuple[dict[str,Any],dict[str,Any]]:
+    """Refine 3D extents against both sides of full-view 2D mask silhouettes."""
+    initial=_box_silhouette_metrics(box,target_views,cameras)
+    if initial.get("view_count",0)<2 or initial.get("mean_silhouette_iou") is None:
+        return box,{"status":"insufficient_full_visible_views","initial":initial,"candidate":initial}
+    extents=box.get("observed_extent") or {}
+    axes=[];x0=[]
+    for axis in "LWH":
+        if axes_to_optimize is not None and axis not in axes_to_optimize:continue
+        try:value=float(extents.get(axis))
+        except (TypeError,ValueError):continue
+        if not math.isfinite(value) or value<=0:continue
+        # Retain axes that have measurable impact on the silhouette across the
+        # available views. This avoids tuning depth from a single frontal view.
+        low=copy.deepcopy(box);high=copy.deepcopy(box)
+        low["observed_extent"]=dict(extents);high["observed_extent"]=dict(extents)
+        low["observed_extent"][axis]=value*.9;high["observed_extent"][axis]=value*1.1
+        low_score=_box_silhouette_metrics(low,target_views,cameras).get("mean_silhouette_iou")
+        high_score=_box_silhouette_metrics(high,target_views,cameras).get("mean_silhouette_iou")
+        if low_score is not None and high_score is not None and max(abs(low_score-initial["mean_silhouette_iou"]),
+                abs(high_score-initial["mean_silhouette_iou"]))>=.002:
+            axes.append(axis);x0.append(math.log(value))
+    if not axes:
+        return box,{"status":"no_silhouette_identifiable_axis","initial":initial,"candidate":initial}
+    from scipy.optimize import minimize
+    x0=np.asarray(x0,dtype=np.float64)
+    bounds=[(value+math.log(.5),value+math.log(1.5)) for value in x0]
+    def objective(log_extents:np.ndarray)->float:
+        candidate=copy.deepcopy(box);candidate_extents=dict(extents)
+        for axis,value in zip(axes,log_extents):candidate_extents[axis]=float(math.exp(value))
+        candidate["observed_extent"]=candidate_extents
+        metrics=_box_silhouette_metrics(candidate,target_views,cameras)
+        score=metrics.get("mean_silhouette_iou")
+        if score is None:return 1.0
+        regularizer=float(np.mean((log_extents-x0)**2))
+        return -float(score)+.01*regularizer
+    # Polygon rasterization makes the IoU objective piecewise constant at
+    # subpixel scale; Powell handles that better than a gradient method.
+    result=minimize(objective,x0,method="Powell",bounds=bounds,
+        options={"maxiter":80,"xtol":1e-3,"ftol":1e-5})
+    candidate=copy.deepcopy(box);candidate_extents=dict(extents)
+    for axis,value in zip(axes,result.x):candidate_extents[axis]=float(math.exp(value))
+    candidate["observed_extent"]=candidate_extents
+    final=_box_silhouette_metrics(candidate,target_views,cameras)
+    iou_gain=(final.get("mean_silhouette_iou") or 0)-(initial.get("mean_silhouette_iou") or 0)
+    coverage_change=(final.get("mean_mask_coverage") or 0)-(initial.get("mean_mask_coverage") or 0)
+    final_coverage=final.get("mean_mask_coverage") or 0.0
+    accepted=iou_gain>=.005 and coverage_change>=-.02 and final_coverage>=.85
+    diagnostic={"status":"extent_refined_by_symmetric_mask_silhouette" if accepted else "point_cloud_extent_retained",
+        "axes_optimized":axes,"optimizer_success":bool(result.success),"objective":float(result.fun),
+        "initial_extent_vggt_units":dict(extents),"optimized_extent_vggt_units":candidate_extents,
+        "mean_silhouette_iou_gain":float(iou_gain),"mean_mask_coverage_change":float(coverage_change),
+        "initial":initial,"candidate":final,
+        "acceptance_rule":"mean IoU gain >=0.005; mean mask coverage regression <=0.02; candidate mean mask coverage >=0.85"}
+    return (candidate if accepted else box),diagnostic
+
+
+def _symmetric_silhouette_gate(base:dict[str,Any],candidate:dict[str,Any],target_views:list[dict[str,Any]],
+                               cameras:dict[str,dict[str,Any]],tolerance:float=.02,
+                               min_view_count:int=2,coverage_tolerance:float|None=None,
+                               minimum_mask_coverage:float=0.0)->dict[str,Any]:
+    base_metrics=_box_silhouette_metrics(base,target_views,cameras)
+    candidate_metrics=_box_silhouette_metrics(candidate,target_views,cameras)
+    n=min(base_metrics["view_count"],candidate_metrics["view_count"])
+    if n<min_view_count:
+        return {"status":"insufficient_full_visible_views","passed":False,
+            "baseline":base_metrics,"candidate":candidate_metrics,"tolerance":tolerance,
+            "minimum_view_count":min_view_count}
+    iou_delta=candidate_metrics["median_silhouette_iou"]-base_metrics["median_silhouette_iou"]
+    coverage_delta=candidate_metrics["median_mask_coverage"]-base_metrics["median_mask_coverage"]
+    coverage_tolerance=tolerance if coverage_tolerance is None else coverage_tolerance
+    passed=(iou_delta>=-tolerance and coverage_delta>=-coverage_tolerance
+        and candidate_metrics["median_mask_coverage"]>=minimum_mask_coverage)
+    return {"status":"passed" if passed else "candidate_underfits_or_misaligns_2d_mask",
+        "passed":passed,"baseline":base_metrics,"candidate":candidate_metrics,
+        "median_iou_delta":float(iou_delta),"median_mask_coverage_delta":float(coverage_delta),
+        "tolerance":tolerance,"coverage_tolerance":coverage_tolerance,
+        "minimum_mask_coverage":minimum_mask_coverage,
+        "objective":"symmetric_projected_box_vs_full_visible_SAM_mask_IoU_and_recall"}
+
+
+def _leave_one_group_out_mask_extent_refine(base_box:dict[str,Any],group_views:dict[str,list[dict[str,Any]]],
+                                            cameras:dict[str,dict[str,Any]],
+                                            axes_to_optimize:tuple[str,...]|None=None)->tuple[dict[str,Any],dict[str,Any]]:
+    """Fit extents on other source groups and require held-out mask improvement."""
+    groups={group:[view for view in views if _silhouette_evidence_view(view)]
+        for group,views in group_views.items()}
+    groups={group:views for group,views in groups.items() if views}
+    if len(groups)<3:
+        return base_box,{"status":"insufficient_independent_mask_groups","group_count":len(groups),"passed":False}
+    rows=[]
+    for heldout,views in sorted(groups.items()):
+        training=[view for group,subviews in groups.items() if group!=heldout for view in subviews]
+        fitted,fit_diag=_optimize_box_extents_to_masks(base_box,training,cameras,axes_to_optimize)
+        base_metrics=_box_silhouette_metrics(base_box,views,cameras)
+        fitted_metrics=_box_silhouette_metrics(fitted,views,cameras)
+        if base_metrics.get("mean_silhouette_iou") is None or fitted_metrics.get("mean_silhouette_iou") is None:
+            continue
+        rows.append({"heldout_source_group":heldout,
+            "baseline_mean_iou":base_metrics["mean_silhouette_iou"],
+            "candidate_mean_iou":fitted_metrics["mean_silhouette_iou"],
+            "baseline_mask_coverage":base_metrics["mean_mask_coverage"],
+            "candidate_mask_coverage":fitted_metrics["mean_mask_coverage"],
+            "candidate_extent_vggt_units":fitted.get("observed_extent"),
+            "fit_status":fit_diag.get("status")})
+    if len(rows)<3:
+        return base_box,{"status":"insufficient_heldout_mask_evidence","heldout":rows,"passed":False}
+    mean_iou_gain=float(np.mean([r["candidate_mean_iou"]-r["baseline_mean_iou"] for r in rows]))
+    mean_coverage_change=float(np.mean([r["candidate_mask_coverage"]-r["baseline_mask_coverage"] for r in rows]))
+    all_views=[view for views in groups.values() for view in views]
+    final_candidate,final_fit=_optimize_box_extents_to_masks(base_box,all_views,cameras,axes_to_optimize)
+    baseline_all=_box_silhouette_metrics(base_box,all_views,cameras)
+    candidate_all=_box_silhouette_metrics(final_candidate,all_views,cameras)
+    final_iou_gain=(candidate_all.get("mean_silhouette_iou") or 0)-(baseline_all.get("mean_silhouette_iou") or 0)
+    final_coverage_change=(candidate_all.get("mean_mask_coverage") or 0)-(baseline_all.get("mean_mask_coverage") or 0)
+    extent_ratios=[]
+    old=base_box.get("observed_extent") or {};new=final_candidate.get("observed_extent") or {}
+    for axis in axes_to_optimize or tuple("LWH"):
+        if new.get(axis) is not None and old.get(axis) not in (None,0):
+            extent_ratios.append(float(new[axis])/float(old[axis]))
+    plausible=all(.7<=ratio<=1.5 for ratio in extent_ratios)
+    passed=(mean_iou_gain>=.01 and mean_coverage_change>=-.02 and final_iou_gain>=.005
+        and final_coverage_change>=-.02 and plausible)
+    return (final_candidate if passed else base_box),{
+        "status":"mask_extent_refined_with_leave_one_group_out" if passed else "baseline_extent_retained_after_mask_loso",
+        "passed":passed,"heldout_group_count":len(rows),"heldout":rows,
+        "mean_heldout_iou_gain":mean_iou_gain,"mean_heldout_mask_coverage_change":mean_coverage_change,
+        "all_view_iou_gain":float(final_iou_gain),"all_view_mask_coverage_change":float(final_coverage_change),
+        "extent_ratios_from_baseline":extent_ratios,"optimized_axes":list(axes_to_optimize or tuple("LWH")),
+        "final_extent_optimization":final_fit,"baseline_all_views":baseline_all,"candidate_all_views":candidate_all,
+        "acceptance_rule":"mean held-out IoU gain >=0.01; coverage regressions <=0.02; all-view IoU gain >=0.005; relative extent change in [0.7,1.5]"}
+
+
 def _rows_for_group_metrics(object_id:str,loo:dict[str,Any])->list[dict[str,Any]]:
     base={r["heldout_source_group"]:r for r in loo["baseline"]["groups"]}
     candidate={r["heldout_source_group"]:r for r in loo["candidate_filtered"]["groups"]}
@@ -313,7 +528,19 @@ def _update_plane_prediction(obj:dict[str,Any],box:dict[str,Any],scale:float,sca
             "observed_extent_relative":float(box["observed_extent"][axis]),"unit":"VGGT units",
             "identifiability":"observed_wall_plane_span_hidden_thickness_not_inferred","reprojection_refined":True})
     obj.setdefault("dimensions",{}).setdefault("W",{}).update({"value":None,"unit":"VGGT units",
-        "identifiability":"wall_plane_thickness_unobservable"})
+        "observed_extent_relative":None,"identifiability":"wall_plane_thickness_unobservable",
+        "reprojection_refined":True})
+    relative=obj.get("relative_dimensions")
+    relative=dict(relative) if isinstance(relative,dict) else {}
+    for axis in ("L","W","H"):
+        value=box["observed_extent"].get(axis)
+        previous=relative.get(axis)
+        if isinstance(previous,dict):
+            previous=dict(previous);previous.update({"value":value,"observed_extent_relative":value,"unit":"VGGT units"})
+            relative[axis]=previous
+        else:relative[axis]=float(value) if value is not None else None
+    obj["relative_dimensions"]=relative
+    obj.setdefault("estimated_dimensions_m",{})["W"]=None
     obj["axis_segments"]=[];obj["axis_segments_metric"]=[]
     c=np.asarray(box["center"],dtype=float)
     for axis in ("L","H"):
@@ -516,9 +743,19 @@ def _update_prediction(obj:dict[str,Any],box:dict[str,Any],scale:float,scale_ci:
             "unit":"VGGT units","identifiability":"absolute_scale_not_identifiable",
             "reprojection_refined":True})
     obj["estimated_dimensions_interval95_m"]=intervals
+    planar=diagnostic.get("planar_aspect_refinement") or {}
+    if planar.get("applied"):
+        category=str(obj.get("category","")).lower()
+        obj["dimension_scope"]=("display_panel_excluding_stand" if category in {"monitor","television","tv","screen"}
+            else "visible_planar_object_frame")
+        obj["dimension_scope_evidence"]="multi-view frontal SAM-mask aspect with camera projection correction"
     for a in "LWH":
         rel=obj.setdefault("relative_dimensions",{}).get(a)
-        if isinstance(rel,dict):rel.update({"value":float(box["observed_extent"][a]),"unit":"VGGT units"})
+        value=float(box["observed_extent"][a]) if box["observed_extent"].get(a) is not None else None
+        if isinstance(rel,dict):
+            rel.update({"value":value,"observed_extent_relative":value,"unit":"VGGT units"})
+        else:
+            obj["relative_dimensions"][a]=value
     obj["axis_segments"]=[];obj["axis_segments_metric"]=[]
     c=np.asarray(box["center"],dtype=np.float64)
     for a in "LWH":
@@ -583,7 +820,8 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
     base_depth=_depth_buffers(base_points,base_conf,base_valid,base_cameras,base_ids)
 
     mask_root=project_root/"baseline_v2"/"inference_runs"/"run_001"/"model_outputs"/"sam3"/"masks"
-    cache={};view_masks={};assoc_by_obj=defaultdict(list)
+    qwen_detection_root=project_root/"baseline_v2"/"inference_runs"/"run_001"/"model_outputs"/"qwen"
+    cache={};qwen_detection_cache={};view_masks={};assoc_by_obj=defaultdict(list)
     from geometry_core import transform_mask_to_network
     for row in obs_rows:
         oid=str(row.get("physical_object_id"));view_id=str(row.get("view_id"))
@@ -597,6 +835,13 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
         masks=cache[stem];local=int(row.get("local_observation_index",0))
         if masks is None or local>=len(masks):continue
         mask=transform_mask_to_network(masks[local],pad_transform(int(image["width_px"]),int(image["height_px"])))
+        if stem not in qwen_detection_cache:
+            qpath=qwen_detection_root/f"{stem}.json"
+            qwen_detection_cache[stem]=(json.loads(qpath.read_text(encoding="utf-8"))
+                if qpath.is_file() else None)
+        qwen_doc=qwen_detection_cache[stem]
+        qwen_instance=(qwen_doc.get("furniture",[])[local] if qwen_doc is not None
+            and local<len(qwen_doc.get("furniture",[])) else {})
         inside=cv2.distanceTransform(mask.astype(np.uint8),cv2.DIST_L2,3)
         outside=cv2.distanceTransform((~mask).astype(np.uint8),cv2.DIST_L2,3)
         qstate=qwen_visibility.get((view_id,oid),_vis_state(row.get("visible")))
@@ -604,7 +849,10 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
         vrow={"object_id":oid,"view_id":view_id,"source_group":str(qwen_views.get(view_id,{}).get("source_group") or image.get("source_video") or view_id),
             "mask":mask,"inside_distance":inside,"outside_distance":outside,"full_visible":full,
             "relation_occluded":(view_id,oid) in qwen_occluded or oid in occluded_by_view[view_id],
-            "mask_score":float(row.get("mask_score") or .5),"truncated":_truthy(row.get("truncated")),"visibility":qstate}
+            "mask_score":float(row.get("mask_score") or .5),"truncated":_truthy(row.get("truncated")),"visibility":qstate,
+            "qwen_instance_visible":str(qwen_instance.get("visible","unknown")).lower(),
+            "qwen_visual_description":str(qwen_instance.get("visual_description", "")),
+            "qwen_bbox_px":qwen_instance.get("bbox_px")}
         view_masks[(oid,view_id)]=vrow;assoc_by_obj[oid].append(row)
 
     base_point_sources=defaultdict(list);candidate_point_sources=defaultdict(list)
@@ -660,7 +908,9 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
         filtered_points=[r["points"] for r in filtered_records if len(r["points"])]
         points=np.concatenate(filtered_points,axis=0) if filtered_points else np.empty((0,3),np.float32)
         geometry_model=str(obj.get("geometry_model") or "observed_surface_obb")
-        box=None
+        box=None; silhouette_gate={"status":"not_run","passed":False}
+        silhouette_optimization={"status":"not_run"};planar_aspect_diagnostic={"status":"not_run"}
+        mask_loso_diagnostic={"status":"not_attempted","passed":False}
         if improved and len(points)>=30 and len(group_views)>=3:
             if geometry_model=="wall_plane":box=_fit_wall_plane(points)
             else:box=_align_axis_from_base(points,obj)
@@ -674,12 +924,52 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
                 plausible=(all(.35<=r<=2.5 for r in ratios) and center_delta<=max(.5,.75*float(np.linalg.norm(
                     [float(old_ext.get(a) or 0) for a in "LWH"]))))
                 if plausible:
-                    candidate_boxes[oid]=box;candidate_points_by_obj[oid]=points
+                    silhouette_views=[view for rows in group_views.values() for view in rows]
+                    box,silhouette_optimization=_optimize_box_extents_to_masks(box,silhouette_views,candidate_cameras)
+                    box,planar_aspect_diagnostic=refine_planar_aspect(box,obj,silhouette_views,
+                        candidate_cameras,_optimize_box_extents_to_masks)
+                    planar_view_ids=set(planar_aspect_diagnostic.get("selected_view_ids",[]))
+                    gate_views=([view for view in silhouette_views if view.get("view_id") in planar_view_ids]
+                        if planar_aspect_diagnostic.get("applied") and planar_view_ids else silhouette_views)
+                    min_silhouette_views=(1 if planar_aspect_diagnostic.get("applied")
+                        and planar_aspect_diagnostic.get("best_frontality",0)>=.95 else 2)
+                    silhouette_tolerance=(.06 if planar_aspect_diagnostic.get("ratio_measurement_method")
+                        =="qwen_confirmed_active_display_face_sam_mask_bbox" else .02)
+                    coverage_tolerance=(.18 if planar_aspect_diagnostic.get("ratio_measurement_method")
+                        =="qwen_confirmed_active_display_face_sam_mask_bbox" else silhouette_tolerance)
+                    minimum_coverage=(.75 if planar_aspect_diagnostic.get("ratio_measurement_method")
+                        =="qwen_confirmed_active_display_face_sam_mask_bbox" else 0.0)
+                    base_box={"center":obj.get("center"),"local_axes":obj.get("local_axes"),
+                        "observed_extent":obj.get("observed_extent")}
+                    silhouette_gate=_symmetric_silhouette_gate(base_box,box,
+                        gate_views,candidate_cameras,tolerance=silhouette_tolerance,
+                        min_view_count=min_silhouette_views,coverage_tolerance=coverage_tolerance,
+                        minimum_mask_coverage=minimum_coverage)
+                    if silhouette_gate.get("passed"):
+                        candidate_boxes[oid]=box;candidate_points_by_obj[oid]=points
+                    else:
+                        box=None;improved=False
                 else:
                     box=None;improved=False
+        if box is None and len(points)>=30 and len(group_views)>=3:
+            base_box={"center":obj.get("center"),"local_axes":obj.get("local_axes"),
+                "observed_extent":obj.get("observed_extent")}
+            if obj.get("wall_plane") is not None:base_box["wall_plane"]=obj.get("wall_plane")
+            axes_to_optimize=("L","H") if geometry_model=="wall_plane" else ("L","W","H")
+            fallback_box,mask_loso_diagnostic=_leave_one_group_out_mask_extent_refine(
+                base_box,group_views,candidate_cameras,axes_to_optimize)
+            if mask_loso_diagnostic.get("passed"):
+                box=fallback_box;candidate_boxes[oid]=box;candidate_points_by_obj[oid]=points;improved=True
+                full_views=[view for rows in group_views.values() for view in rows
+                    if _silhouette_evidence_view(view)]
+                silhouette_gate=_symmetric_silhouette_gate(base_box,box,full_views,candidate_cameras)
+                if not silhouette_gate.get("passed"):
+                    box=None;candidate_boxes.pop(oid,None);candidate_points_by_obj.pop(oid,None);improved=False
         removed=sum(a["rejected_points"] for a in filter_audits)
         status="reprojection_consensus_candidate" if oid in candidate_boxes else (
             "baseline_retained_insufficient_multiview_evidence" if loo_groups<2 or len(group_views)<3 else
+            "baseline_retained_insufficient_full_view_silhouette_evidence" if silhouette_gate.get("status")=="insufficient_full_visible_views" else
+            "baseline_retained_symmetric_silhouette_gate" if silhouette_gate.get("status")=="candidate_underfits_or_misaligns_2d_mask" else
             "baseline_retained_projection_not_improved" if not improved else
             "baseline_retained_geometry_gate")
         obj_diagnostics.append({"physical_object_id":oid,"category":obj.get("category"),
@@ -692,6 +982,10 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
             "candidate_median_outside_distance_px":c_dist,"projection_improved":improved,
             "candidate_center_vggt_room":box.get("center") if box else None,
             "candidate_extent_vggt_room":box.get("observed_extent") if box else None,
+            "symmetric_silhouette_optimization":silhouette_optimization,
+            "planar_aspect_refinement":planar_aspect_diagnostic,
+            "leave_one_group_out_mask_extent_refinement":mask_loso_diagnostic,
+            "symmetric_silhouette_gate":silhouette_gate,
             "status":status})
 
     # Apply qualitative relationships only when Qwen supports them from two or
@@ -701,6 +995,30 @@ def run(base_metric_root:Path,slam_root:Path,project_root:Path,association_path:
     support_evidence=_qwen_support_evidence(qwen,qwen_views)
     support_audits=_apply_support_priors(candidate_boxes,objects,support_evidence,room,scale)
     diag_by_id={r["physical_object_id"]:r for r in obj_diagnostics}
+    for oid in list(candidate_boxes):
+        box=candidate_boxes[oid];obj=objects[oid];diag=diag_by_id[oid]
+        views=[view for rows in source_group_views_by_obj.get(oid,{}).values() for view in rows]
+        planar=diag.get("planar_aspect_refinement") or {}
+        planar_view_ids=set(planar.get("selected_view_ids",[]))
+        if planar.get("applied") and planar_view_ids:
+            views=[view for view in views if view.get("view_id") in planar_view_ids]
+        final_tolerance=(.06 if planar.get("ratio_measurement_method")
+            =="qwen_confirmed_active_display_face_sam_mask_bbox" else .02)
+        final_coverage_tolerance=(.18 if planar.get("ratio_measurement_method")
+            =="qwen_confirmed_active_display_face_sam_mask_bbox" else final_tolerance)
+        final_minimum_coverage=(.75 if planar.get("ratio_measurement_method")
+            =="qwen_confirmed_active_display_face_sam_mask_bbox" else 0.0)
+        final_gate=_symmetric_silhouette_gate({"center":obj.get("center"),
+            "local_axes":obj.get("local_axes"),"observed_extent":obj.get("observed_extent")},
+            box,views,candidate_cameras,tolerance=final_tolerance,
+            coverage_tolerance=final_coverage_tolerance,minimum_mask_coverage=final_minimum_coverage,
+            min_view_count=(1 if planar.get("applied")
+                and planar.get("best_frontality",0)>=.95 else 2))
+        diag["symmetric_silhouette_gate_after_relations"] = final_gate
+        if not final_gate.get("passed"):
+            del candidate_boxes[oid]
+            candidate_points_by_obj.pop(oid,None)
+            diag["status"]="baseline_retained_post_relation_symmetric_silhouette_gate"
     for oid,box in candidate_boxes.items():
         obj=objects[oid];diag=diag_by_id[oid]
         diag["status"]="reprojection_consensus_promoted_to_candidate"
