@@ -24,10 +24,12 @@ rl:
 metric_scale_modes:
   allowed:
     - room_anchor_from_explicit_floorplan_or_user_length_or_width_or_both
-    - furniture_prior_from_public_train_size_distributions
+    - furniture_prior_from_qwen_elicited_category_subtype_size_ranges
   no_anchor_behavior: approximate_estimate_with_uncertainty_or_relative_only_abstention
-  qwen_may_generate_numeric_furniture_dimensions: false
-  prior_scale_solver: robust_log_scale_with_object_level_deduplication_and_LW_swap
+  qwen_may_emit_typical_and_plausible_prior_ranges: true
+  qwen_may_emit_final_metric_scale_or_single_object_dimensions: false
+  optional_prior_crosscheck: public_train_size_distributions_only
+  prior_scale_solver: robust_log_scale_with_Qwen_range_uncertainty_object_level_deduplication_and_LW_swap
 data:
   training_sources:
     - public_dataset_training_split_only

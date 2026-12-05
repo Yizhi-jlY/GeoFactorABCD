@@ -1,5 +1,5 @@
 {
-  "schema_version": "1.8",
+  "schema_version": "2.2",
   "task_id": "V3_lora_grpo_feasibility_20261204",
   "status": "MODULES_IMPLEMENTED_TESTED_RL_PILOT_NOT_PROMOTED",
   "created_date_local": "2026-12-05",
@@ -11,7 +11,7 @@
     "peak_vram_gib": 12.493,
     "rank": 8,
     "trainable_parameters": 5898240,
-    "manifest_sha256": "abba2c40c4c117555b466029ed43c5fd0e4e7a1833d4c1e83d654cdc3576a32c",
+    "manifest_sha256": "abba2c40c4c117555b466029ed43c5fd0e4a7a1833d4c1e83d654cdc3576a32c",
     "accuracy_claim": false
   },
   "pilot": {
@@ -24,32 +24,55 @@
     "manifest_sha256": "310a55d91877392c7217cb73de62c00486061534da6786c73cb2a273f84ec869",
     "office235_or_sealed_evaluator_used": false
   },
-  "direct_floorplan_vision_smoke": {
+  "direct_floorplan_and_qwen_size_prior_smoke": {
     "status": "PASS",
     "checkpoint": "Qwen3-VL-4B-Instruct base, revision ebb281ec70b05090aa6165b016eac8ec08e71b17",
     "long_axis_m": 4.8,
     "short_axis_m": 3.0,
-    "output_sha256": "df714db6574164a60b3ae1c75f591a5354d769a7d2c53776b7b35749b4512c1c",
-    "worker_path_tested": true,
+    "qwen_size_prior_subtypes": [
+      "freestanding storage cabinet",
+      "office task chair",
+      "ordinary office writing desk"
+    ],
+    "qwen_confidence_by_subtype": {
+      "freestanding_storage_cabinet": 0.7,
+      "office_task_chair": 0.8,
+      "ordinary_office_writing_desk": 0.85
+    },
+    "selected_prior_support_ids": [
+      "synthetic_cabinet",
+      "synthetic_chair",
+      "synthetic_desk"
+    ],
+    "output_sha256": "9f0784ff382bfbeb2ee43bd936218a571b89dfab377275f0ef8816f232895183",
     "adapter_used": false,
-    "input": "programmatically generated synthetic plan"
+    "prior_basis": "Qwen general knowledge elicitation; non-empirical"
+  },
+  "qwen_prior_only_scale_smoke": {
+    "status": "PASS",
+    "synthetic_scale_for_fixture_only": 0.5,
+    "estimated_scale_m_per_vggt_unit": 0.5,
+    "confidence": "low",
+    "freeze_sha256": "716960aebdfcdfcd6ebdbebb7e735284636c4c96f30b92e4d6aa97e763e77cdd",
+    "note": "Relative cuboid edges were generated from Qwen typical-range midpoints at a synthetic factor; not an accuracy benchmark."
   },
   "automated_tests": {
     "status": "PASS",
-    "count": 14,
+    "count": 16,
     "runner": "LF2 geofactor venv / unittest discovery",
     "coverage": [
-      "direct Qwen plan candidate normalization and image-mode contract",
+      "direct Qwen plan image and Qwen-elicted ranges",
+      "range validation/log-prior conversion and prior-only scale",
       "area-only/uncertain abstention",
       "room length/width/both inputs",
-      "Qwen plan values to private config and existing V2.1 room-wall solver",
-      "synthetic full-room wall geometry",
-      "one shared scale applied to all object axes",
-      "public-prior category mapping/object-ID dedup",
-      "reliability-weighted fusion",
+      "Qwen plan values to private config and V2.1 solver",
+      "synthetic room wall solver",
+      "one shared scale across objects",
+      "Qwen subtype mapping/object-ID dedup",
+      "reliability fusion",
       "conflict abstention",
       "partial-extent weighting",
-      "frozen output hashes"
+      "freeze hashes"
     ],
     "cli_checks": [
       "run_scene_interaction_pipeline --help",
@@ -70,11 +93,11 @@
     "trl": "not_installed_custom_group_relative"
   },
   "data": {
-    "source": "public ARKit10 train split only",
+    "rl_source": "public ARKit10 train split",
     "scenes": 5,
     "rgb_views": 30,
     "relation_rows": 25,
-    "furniture_prior_targets": 4,
+    "public_train_prior_targets": 4,
     "relative_only_abstentions": 1,
     "synthetic_room_anchor_rows": 5,
     "room_anchor_modes": [
@@ -89,18 +112,19 @@
     "train_jsonl_sha256": "c6e687ca1efeb107d8134190616d5ae383c153f9b428df14f891357aa64d7ffb"
   },
   "integration": {
-    "qwen_reads_raw_floorplan_image_directly": true,
-    "room_solver": "existing V2.1 wall-pair solver for length/width/both; partial evidence remains diagnostic",
-    "furniture_prior_solver": "public train priors, object-level robust log scale and bootstrap",
-    "fusion": "CI/reliability weighted; conflict abstention",
-    "relationships": "support dimension completion and pose optimizer precede shared metric scale application",
-    "scale_after_object_recall": true
+    "qwen_reads_plan_image_directly": true,
+    "qwen_elicits_typical_and_plausible_size_ranges": true,
+    "room_solver": "V2.1 wall pair length/width/both; incomplete geometry remains diagnostic",
+    "furniture_prior": "Qwen general-knowledge size ranges; public-train priors optional fallback",
+    "fusion": "reliability and interval aware; conflicting routes abstain",
+    "relations": "support height completion/pose update before metric scaling",
+    "metric_scaling_order": "after relation physics and optional object recall"
   },
   "remote_run_root": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205",
   "files": [
     {
       "path": "REVIEW/V3_lora_grpo_feasibility_20261204/INDEX.md",
-      "sha256": "a9b6fde0db6e2619604ed5c12a2b5a8e11d5edd9008179395b8b4ea2eb3b0f9e"
+      "sha256": "b19511f2327f17799a9545c77eaf9e22db7cb4d37b12716a4b94b957d991c300"
     },
     {
       "path": "REVIEW/V3_lora_grpo_feasibility_20261204/V3_lora_grpo_feasibility_20261204.md",
@@ -108,15 +132,15 @@
     },
     {
       "path": "REVIEW/V3_lora_grpo_feasibility_20261204/V3_validation_results_20261205.md",
-      "sha256": "1a57d3c4b35c2ec581410b60f2ba30ab77f50738e77eb475063d9d7074d693a9"
+      "sha256": "1c84a30fd1f8b46420c66905d9418fe3b1f2f5539c9232edb0bb0a8d0f2d393f"
     },
     {
       "path": "docs/V3_LORA_GRPO_PROTOCOL.md",
-      "sha256": "b8c31783c7fd7305fe0df937a6e0e3807c1e6ff82b0d75dad779b77c945d8f1e"
+      "sha256": "b916604e8b958c1b80036b973e747e3a4433b7c59307b196ce7acc7cc3b80e86"
     },
     {
       "path": "config/v3_rl_experiment_template.yaml",
-      "sha256": "985012f7c20fbd479fedc376ad59b873349e52c3cbd608fe35d27574e722ebd8"
+      "sha256": "b96b020a3b83f804220fe0b69a088bc01b6ff159f6bb61332a84af68d49d7a59"
     },
     {
       "path": "config/v3_scene_relation_reward_template.yaml",
@@ -144,11 +168,15 @@
     },
     {
       "path": "code/v3_rl/furniture_prior_scale.py",
-      "sha256": "f4f8dc16a73715a27fbe52a8ca544d55aa63d621f65120661945ee4a79cb7d44"
+      "sha256": "ea354d7e53de6653109fdcf42bc6a0cff9fbaa7da26bd19116a86f33e45f7e90"
     },
     {
       "path": "code/v3_rl/floorplan_evidence.py",
       "sha256": "0bec9c622be6de8c00f7d0b237b21d9f754721fc2f2c9ce565a05dda58a2fce2"
+    },
+    {
+      "path": "code/v3_rl/qwen_size_prior.py",
+      "sha256": "e816a657cc920f5c3e2365b796a63fa11c1ee1224bd1135624c43ce81513477c"
     },
     {
       "path": "code/v3_rl/metric_fusion.py",
@@ -156,23 +184,23 @@
     },
     {
       "path": "code/v3_rl/run_metric_scale.py",
-      "sha256": "82114928dd5947cad7124b40bb76bb41801bc56e24e10e4a014920f920cb0f1f"
+      "sha256": "8459e208b2a2c0af8f5e3ae730e2063afaf0ac8f5fd484c3c79ae5c575f2deb6"
     },
     {
       "path": "code/model_workers/scene_relation_qwen_worker.py",
-      "sha256": "40601ea3a51d342afaea702848358da3eec39d518a65edf27c7c29a22a9ff5c0"
+      "sha256": "183b0ced21d9a72d0b8dc0be307a840ba629af4845ccc14e06ebb280b3f85fa1"
     },
     {
       "path": "code/run_scene_interaction_pipeline.py",
-      "sha256": "a43f83b0c740de0a55bdc5dac38d86d85cd7b29e6d02621ec62b399518301a79"
+      "sha256": "3d484909aefe0a2b6ed62015edad00e54e5fd8bd9030fb1f99b65e2ff2621624"
     },
     {
       "path": "tests/test_v3_metric_scale.py",
-      "sha256": "46c6837e07a376af14390eb48edb456c53da7e293526169311c58b6549f4d44a"
+      "sha256": "26f0fd2f379e94a2615dfe085acd2342954b478d10b0da09aadd20b12dd8f690"
     },
     {
       "path": "tests/manual_qwen_floorplan_vision_smoke.py",
-      "sha256": "615e819ab9b1fa06c73f4ac8676e1505aa6a43f6237caf0fd97055eaabd67cd1"
+      "sha256": "fce8aa660d69d781b9cb948b741809ad4a59b482781b5e9c3dd3db3f27c71d54"
     }
   ]
 }

@@ -19,6 +19,7 @@ if str(CODE_ROOT) not in sys.path:
 from metric_scale.v21_cuboid_meter import _relative_edge, run as run_room_anchor_route, scale_all_edges
 from v3_rl.furniture_prior_scale import estimate_scale
 from v3_rl.metric_fusion import fuse_scale_evidence
+from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -198,15 +199,27 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
 
     furniture_result=None;furniture_candidate=None
     priors_doc=None
-    if args.furniture_priors is not None:
+    if qwen.get("qwen_furniture_size_priors"):
+        validated_qwen_priors=validate_and_convert_qwen_priors({
+            "furniture_size_priors":list(qwen["qwen_furniture_size_priors"].values())
+                if isinstance(qwen["qwen_furniture_size_priors"],dict) else qwen["qwen_furniture_size_priors"],
+            "object_subtype_by_id":qwen.get("object_subtype_by_id") or qwen.get("category_by_object",{})},
+            minimum_confidence=args.minimum_qwen_prior_confidence)
+        qwen["qwen_prior_validation"]={"accepted_prior_keys":sorted(validated_qwen_priors["qwen_furniture_size_priors"]),
+            "rejected_prior_rows":validated_qwen_priors["rejected_prior_rows"]}
+        qwen["category_by_object"]=validated_qwen_priors["object_subtype_by_id"]
+        priors_doc={"split":"qwen_elicited","priors":validated_qwen_priors["qwen_furniture_size_priors"],
+            "office_measurements_used":False,"source_sha256":qwen.get("furniture_prior_library_sha256"),
+            "source":"Qwen3-VL range elicitation"}
+    elif args.furniture_priors is not None:
         priors_doc=_read(args.furniture_priors)
     elif qwen.get("public_prior_categories") and qwen.get("furniture_prior_source_split"):
         priors_doc={"split":qwen.get("furniture_prior_source_split"),
             "priors":qwen.get("public_prior_categories"),"office_measurements_used":False,
             "source_sha256":qwen.get("furniture_prior_library_sha256")}
     if priors_doc is not None:
-        if priors_doc.get("split") not in {None,"train"}:
-            raise ValueError("furniture prior library must come from public training split")
+        if priors_doc.get("split") not in {None,"train","qwen_elicited"}:
+            raise ValueError("furniture prior must be Qwen-elicited or from a public training split")
         forbidden_flags=("office_measurements_used","ground_truth_used","sealed_evaluator_loaded",
             "office_furniture_measurements_loaded","furniture_measurement_photos_loaded")
         if any(priors_doc.get(key) is True for key in forbidden_flags):
@@ -227,6 +240,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "scale_ci95":furniture_result.get("scale_ci95"),
                 "confidence":"medium" if furniture_result.get("status")=="prior_supported_estimate" else "low",
                 "status":furniture_result.get("status"),"identifiability":furniture_result.get("identifiability"),
+                "scale_source":furniture_result.get("scale_source"),
                 "supporting_anchors":furniture_result.get("category_contributions",[]),
                 "selected_object_ids":qwen.get("supporting_object_ids",[]),
                 "prior_library_sha256":priors_doc.get("source_sha256"),
@@ -320,6 +334,7 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--min-objects", type=int, default=3)
     parser.add_argument("--min-categories", type=int, default=2)
+    parser.add_argument("--minimum-qwen-prior-confidence",type=float,default=.35)
     parser.add_argument("--conflict-floor-relative",type=float,default=0.20,
                         help="minimum relative route disagreement before scale fusion abstains")
     args = parser.parse_args()

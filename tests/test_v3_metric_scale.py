@@ -22,6 +22,7 @@ from metric_scale.v22_room_anchor import solve as solve_room_both
 from v3_rl.floorplan_evidence import normalize_room_anchor_candidates
 from v3_rl.build_scale_evidence_request import build_request
 from v3_rl.metric_fusion import fuse_scale_evidence
+from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
 from v3_rl.run_metric_scale import run as run_metric_scale
 import v3_rl.run_metric_scale as metric_scale_module
 
@@ -76,7 +77,7 @@ class FloorplanEvidenceTests(unittest.TestCase):
               {"anchor_id":"B","value":5.0,"unit":"m","room_axis":"long_axis","confidence":0.99}]
         self.assertEqual(normalize_room_anchor_candidates(rows,None,0.75),[])
 
-    def test_qwen_looks_at_plan_image_and_selects_furniture_evidence(self):
+    def test_qwen_reads_plan_and_elicits_furniture_ranges_directly(self):
         class FakeQwen:
             def __init__(self):self.calls=[]
             def ask_json(self,prompt,images=None):
@@ -86,23 +87,44 @@ class FloorplanEvidenceTests(unittest.TestCase):
                         "value":477,"unit":"cm","room_axis":"long_axis","confidence":0.97,
                         "dimension_line_evidence":"dimension line follows the long room walls"}],
                         "axis_mapping":{},"rationale":"explicit plan label"}
+                if len(self.calls)==2:
+                    return {"object_subtype_by_id":{"office_desk":"office desk"},
+                        "furniture_size_priors":[{"prior_key":"office_desk","category":"desk",
+                            "subtype":"office desk","confidence":0.82,
+                            "typical_range_m":{"L":[1.0,1.4],"W":[.5,.7],"H":[.68,.78]},
+                            "plausible_range_m":{"L":[.8,1.8],"W":[.35,.9],"H":[.55,.9]},
+                            "rationale":"general knowledge range"}]}
                 return {"scale_source":"furniture_prior","supporting_object_ids":["desk"],
-                    "category_by_object":{"desk":"desk"},"rationale":"visible unique desk with a public prior"}
+                    "category_by_object":{"desk":"office_desk"},"rationale":"visible unique desk with a Qwen range prior"}
         with tempfile.TemporaryDirectory() as tmp:
             image_path=Path(tmp)/"plan.png";Image.new("RGB",(160,120),"white").save(image_path)
             visible_obj={**_object(),"category":"unknown_boxed_object","prior_distribution":None}
             request={"floorplan_image_path":str(image_path),"minimum_anchor_confidence":0.75,
                 "room_geometry_axes":{"long_axis":"x","short_axis":"y"},
-                "public_prior_categories":{"desk":{"sample_count":12,"source":"public training split"}},
                 "objects":[visible_obj]}
-            qwen=FakeQwen();result=_review_metric_scale(qwen,request)
-        self.assertEqual(len(qwen.calls),2)
+            qwen=FakeQwen();result=_review_metric_scale(qwen,request,
+                classification_by_object={"desk":{"category":"desk","subtype":"office desk","confidence":.9}})
+        self.assertEqual(len(qwen.calls),3)
         self.assertIsNotNone(qwen.calls[0][1])
         self.assertEqual(result["scale_source"],"room_anchor_and_furniture_prior")
         self.assertAlmostEqual(result["room_anchor_candidates"][0]["dimension_value_m"],4.77,places=6)
         self.assertEqual(result["supporting_object_ids"],["desk"])
-        self.assertEqual(result["category_by_object"],{"desk":"desk"})
+        self.assertEqual(result["category_by_object"],{"desk":"office_desk"})
+        self.assertIn("office_desk",result["qwen_furniture_size_priors"])
+        self.assertEqual(result["qwen_furniture_size_priors"]["office_desk"]["empirical_sample_count"],None)
         self.assertNotIn("scale_m_per_vggt_unit",result)
+
+    def test_qwen_size_ranges_are_uncertainty_bearing_knowledge_priors(self):
+        response={"object_subtype_by_id":{"id1":"desk"},"furniture_size_priors":[{
+            "prior_key":"desk","category":"desk","subtype":"office desk","confidence":.8,
+            "typical_range_m":{"L":[1.0,1.4],"W":[.5,.7],"H":[.68,.78]},
+            "plausible_range_m":{"L":[.8,1.8],"W":[.35,.9],"H":[.55,.9]} }]}
+        result=validate_and_convert_qwen_priors(response)
+        prior=result["qwen_furniture_size_priors"]["desk"]
+        self.assertAlmostEqual(prior["L_log_mu"],(math.log(1.0)+math.log(1.4))/2)
+        self.assertGreater(prior["L_log_sigma"],.08)
+        self.assertIsNone(prior["empirical_sample_count"])
+        self.assertEqual(result["object_subtype_by_id"],{"id1":"desk"})
 
 
 class MetricFusionTests(unittest.TestCase):
@@ -137,6 +159,34 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_qwen_elicited_ranges_drive_prior_only_scale_without_room_dimensions(self):
+        raw={"object_subtype_by_id":{"desk":"synthetic_desk"},"furniture_size_priors":[{
+            "prior_key":"synthetic_desk","category":"desk","subtype":"office desk","confidence":.8,
+            "typical_range_m":{"L":[1.1,1.5],"W":[.55,.8],"H":[.68,.78]},
+            "plausible_range_m":{"L":[.8,2.0],"W":[.4,1.0],"H":[.55,.9]} }]}
+        prior_doc=validate_and_convert_qwen_priors(raw)
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp);pred=root/"predictions.json";anchor=root/"anchor.yaml";qwen=root/"qwen.json";out=root/"out"
+            pred.write_text(json.dumps({"objects":[_object()]})+"\n")
+            anchor.write_text("room_anchors:\n  enabled: true\n  dimensions:\n    room_length:\n      value_m: null\n      axis: x\n    room_width:\n      value_m: null\n      axis: y\n")
+            qwen_data={"scale_source":"furniture_prior","supporting_object_ids":["desk"],
+                "category_by_object":{"desk":"synthetic_desk"},
+                "qwen_furniture_size_priors":prior_doc["qwen_furniture_size_priors"],
+                "object_subtype_by_id":{},
+                "ground_truth_used":False}
+            qwen.write_text(json.dumps(qwen_data)+"\n")
+            args=Namespace(predictions=pred,out=out,room_anchor_config=anchor,room_scale_route=None,
+                v21_root=None,room_wall_config=None,room_length_config=None,v22_source=None,
+                qwen_scale_evidence=qwen,furniture_priors=None,bootstrap=50,seed=4,
+                min_objects=1,min_categories=1,minimum_qwen_prior_confidence=.35,conflict_floor_relative=.2)
+            result=run_metric_scale(args)
+            route=json.loads((out/"scale_route.json").read_text())
+            metric=json.loads((out/"predictions_metric.json").read_text())
+        self.assertEqual(result["route_family"],"furniture_prior")
+        self.assertEqual(route["furniture_prior_candidate"]["scale_source"],"qwen_knowledge_size_ranges")
+        self.assertGreater(route["estimated_m_per_unit"],0)
+        self.assertEqual(metric["objects"][0]["metric_label_status"],"approximate_estimated_not_measured")
+
     def test_direct_plan_anchors_run_through_v21_wall_solver_and_shared_scale(self):
         import numpy as np
         with tempfile.TemporaryDirectory() as tmp:

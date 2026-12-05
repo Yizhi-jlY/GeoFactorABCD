@@ -56,11 +56,27 @@ def main()->int:
         result=_review_metric_scale(model,{"floorplan_image_path":str(plan),
             "minimum_anchor_confidence":0.75,"room_geometry_axes":{"long_axis":"x","short_axis":"y"}})
         candidates=result["room_anchor_candidates"]
-        result={**result,"status":"PASS" if len(candidates)==2 else "FAIL",
+        size_result=_review_metric_scale(model,{"minimum_prior_confidence":0.35,
+            "objects":[
+                {"physical_object_id":"synthetic_desk","category":"desk",
+                    "qwen_subtype":"ordinary office writing desk","visibility_state":"full",
+                    "relative_dimensions_vggt_units":{"L":3.7,"W":1.4,"H":1.1}},
+                {"physical_object_id":"synthetic_chair","category":"chair",
+                    "qwen_subtype":"office task chair","visibility_state":"full",
+                    "relative_dimensions_vggt_units":{"L":1.5,"W":1.4,"H":2.0}},
+                {"physical_object_id":"synthetic_cabinet","category":"cabinet",
+                    "qwen_subtype":"freestanding storage cabinet","visibility_state":"full",
+                    "relative_dimensions_vggt_units":{"L":2.1,"W":0.9,"H":2.4}}]})
+        qwen_priors=size_result.get("qwen_furniture_size_priors",{})
+        selected_prior_ids=size_result.get("supporting_object_ids",[])
+        result={**result,"status":"PASS" if len(candidates)==2 and bool(qwen_priors) and bool(selected_prior_ids) else "FAIL",
             "model_id":str(args.model),"revision":args.revision,
             "gpu_index":card["index"],"free_mib_at_start":card["free_mib"],
             "synthetic_plan_sha256":hashlib.sha256(plan.read_bytes()).hexdigest(),
             "normalized_room_anchor_candidates":candidates,
+            "qwen_furniture_size_priors":qwen_priors,
+            "qwen_prior_selected_object_ids":selected_prior_ids,
+            "prior_basis":"Qwen general knowledge, not measured samples",
             "expectation":{"long_axis_m":4.8,"short_axis_m":3.0},
             "numeric_scale_generated_by_qwen":False,"office_or_sealed_data_used":False}
         (out/"floorplan_vision_smoke.json").write_text(json.dumps(result,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

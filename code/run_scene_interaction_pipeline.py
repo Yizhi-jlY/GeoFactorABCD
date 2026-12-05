@@ -16,12 +16,6 @@ from scene_relations import generate as generate_relations
 CODE=Path(__file__).resolve().parent
 
 
-def _default_public_furniture_priors()->Path|None:
-    path=(Path.home()/"local"/"geofactor"/"runs"/"officeblind_v3_qwen3vl_20261205"/
-          "train_data_v6"/"furniture_size_priors_train.json")
-    return path if path.is_file() else None
-
-
 def _sha256(path:Path)->str:
     h=hashlib.sha256()
     with path.open("rb") as stream:
@@ -77,8 +71,7 @@ def main()->int:
     ap.add_argument("--metric-bootstrap",type=int,default=1000)
     args=ap.parse_args()
     run_root=args.run_root.resolve();project_root=args.project_root.resolve();out=args.out.resolve()
-    metric_furniture_priors=(args.metric_furniture_priors.resolve() if args.metric_furniture_priors is not None
-        else _default_public_furniture_priors())
+    metric_furniture_priors=args.metric_furniture_priors.resolve() if args.metric_furniture_priors is not None else None
     if out.exists():raise FileExistsError(f"refusing to overwrite interaction pipeline output: {out}")
     if not args.relation_config.is_file():raise FileNotFoundError(args.relation_config)
     if not args.physics_config.is_file():raise FileNotFoundError(args.physics_config)
@@ -90,7 +83,7 @@ def main()->int:
         raise ValueError("--floorplan-image requires --run-qwen")
     if args.run_metric_scale and metric_furniture_priors is not None and not args.run_qwen and args.scale_evidence_request is None and args.scale_evidence_out is None:
         raise ValueError("furniture-prior scale selection requires Qwen evidence selection")
-    if args.run_metric_scale and args.metric_room_anchor_config is None and metric_furniture_priors is None and args.scale_evidence_request is None and args.scale_evidence_out is None and args.floorplan_image is None:
+    if args.run_metric_scale and args.metric_room_anchor_config is None and metric_furniture_priors is None and args.scale_evidence_request is None and args.scale_evidence_out is None and args.floorplan_image is None and not args.run_qwen:
         raise ValueError("--run-metric-scale requires room anchors, Qwen evidence, or public furniture priors")
     out.mkdir(parents=True,exist_ok=False)
     relation_dir=out/"relation_evidence"
@@ -99,8 +92,7 @@ def main()->int:
     relation_response=relation_dir/"qwen_scene_relations.json"
     scale_request=args.scale_evidence_request.resolve() if args.scale_evidence_request is not None else None
     scale_request_build_status="not_requested"
-    if scale_request is None and args.run_metric_scale and args.run_qwen and (
-            args.floorplan_image is not None or metric_furniture_priors is not None):
+    if scale_request is None and args.run_metric_scale and args.run_qwen:
         scale_request=relation_dir/"scale_evidence_request_v3.json"
         builder=CODE/"v3_rl"/"build_scale_evidence_request.py"
         build_command=[sys.executable,str(builder),
