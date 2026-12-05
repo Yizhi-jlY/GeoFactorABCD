@@ -1,8 +1,9 @@
 {
-  "schema_version": "2.2",
+  "schema_version": "2.4",
   "task_id": "V3_lora_grpo_feasibility_20261204",
   "status": "MODULES_IMPLEMENTED_TESTED_RL_PILOT_NOT_PROMOTED",
   "created_date_local": "2026-12-05",
+  "github_branch_commit": "officeblind-v3-qwen3vl@bbf31a2",
   "p0_v4": {
     "status": "V3_GRPO_P0_COMPLETE",
     "steps": 3,
@@ -46,7 +47,7 @@
     ],
     "output_sha256": "9f0784ff382bfbeb2ee43bd936218a571b89dfab377275f0ef8816f232895183",
     "adapter_used": false,
-    "prior_basis": "Qwen general knowledge elicitation; non-empirical"
+    "prior_source": "Qwen general knowledge elicitation; non-empirical"
   },
   "qwen_prior_only_scale_smoke": {
     "status": "PASS",
@@ -54,25 +55,25 @@
     "estimated_scale_m_per_vggt_unit": 0.5,
     "confidence": "low",
     "freeze_sha256": "716960aebdfcdfcd6ebdbebb7e735284636c4c96f30b92e4d6aa97e763e77cdd",
-    "note": "Relative cuboid edges were generated from Qwen typical-range midpoints at a synthetic factor; not an accuracy benchmark."
+    "note": "Relative edges were generated from Qwen typical-range midpoints at a synthetic factor; not an accuracy benchmark."
   },
   "automated_tests": {
     "status": "PASS",
     "count": 16,
     "runner": "LF2 geofactor venv / unittest discovery",
     "coverage": [
-      "direct Qwen plan image and Qwen-elicted ranges",
+      "direct Qwen plan image and Qwen-elicited ranges",
       "range validation/log-prior conversion and prior-only scale",
       "area-only/uncertain abstention",
       "room length/width/both inputs",
       "Qwen plan values to private config and V2.1 solver",
-      "synthetic room wall solver",
-      "one shared scale across objects",
-      "Qwen subtype mapping/object-ID dedup",
+      "synthetic full-room wall-pair geometry",
+      "one shared scale across object L/W/H",
+      "subtype mapping/object ID dedup",
       "reliability fusion",
       "conflict abstention",
       "partial-extent weighting",
-      "freeze hashes"
+      "frozen output hashes"
     ],
     "cli_checks": [
       "run_scene_interaction_pipeline --help",
@@ -112,13 +113,13 @@
     "train_jsonl_sha256": "c6e687ca1efeb107d8134190616d5ae383c153f9b428df14f891357aa64d7ffb"
   },
   "integration": {
-    "qwen_reads_plan_image_directly": true,
-    "qwen_elicits_typical_and_plausible_size_ranges": true,
-    "room_solver": "V2.1 wall pair length/width/both; incomplete geometry remains diagnostic",
-    "furniture_prior": "Qwen general-knowledge size ranges; public-train priors optional fallback",
-    "fusion": "reliability and interval aware; conflicting routes abstain",
-    "relations": "support height completion/pose update before metric scaling",
-    "metric_scaling_order": "after relation physics and optional object recall"
+    "qwen_reads_floorplan_image_directly": true,
+    "qwen_elicits_typical_plausible_furniture_ranges": true,
+    "room_solver": "V2.1 room-wall route for length/width/both; partial boundaries stay diagnostic",
+    "prior_solver": "Qwen general-knowledge ranges by default; public train prior optional fallback",
+    "fusion": "CI/reliability weighted; conflicting routes abstain",
+    "relationships": "support dimension completion and pose optimizer precede scale application",
+    "metric_scale_after_object_recall": true
   },
   "remote_run_root": "/home/jlyao/local/geofactor/runs/officeblind_v3_qwen3vl_20261205",
   "files": [
