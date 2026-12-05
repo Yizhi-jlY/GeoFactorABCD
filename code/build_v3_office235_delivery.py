@@ -5,9 +5,11 @@ import argparse
 import csv
 import hashlib
 import json
+import math
 import shutil
 from collections import Counter,defaultdict
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 
@@ -42,13 +44,22 @@ def _n(value:Any,digits:int=4)->str:
         return "—"
 
 
+def _percentile(values:list[float],q:float)->float|None:
+    if not values:return None
+    ordered=sorted(float(value) for value in values)
+    position=min(max(float(q),0.0),1.0)*(len(ordered)-1)
+    lower=math.floor(position);upper=math.ceil(position)
+    return ordered[lower]+(position-lower)*(ordered[upper]-ordered[lower])
+
+
 def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
                    project_root:Path,out:Path,run_root:Path,
-                   interaction_root:Path|None=None)->dict[str,Any]:
+                   interaction_root:Path|None=None,projection_root:Path|None=None)->dict[str,Any]:
     metric_root=metric_root.resolve();evaluator_input=evaluator_input.resolve()
     evaluator_output=evaluator_output.resolve();project_root=project_root.resolve()
     run_root=run_root.resolve();out=out.resolve()
     interaction_root=(interaction_root or (run_root/"interaction_v2")).resolve()
+    projection_root=projection_root.resolve() if projection_root is not None else None
     if out.exists():raise FileExistsError(f"refusing to overwrite Office 235 delivery folder: {out}")
     freeze,freeze_sha=_verify_prediction_package(evaluator_input)
     eval_report_path=evaluator_output/"evaluation_report.json"
@@ -62,6 +73,64 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
         raise RuntimeError("evaluator report does not confirm post-freeze, independent evaluation")
     metric_summary=json.loads((metric_root/"v3_metric_scale_summary.json").read_text(encoding="utf-8"))
     prediction=json.loads((metric_root/"predictions_metric.json").read_text(encoding="utf-8"))
+    metric_freeze_path=metric_root/"V3_METRIC_PREDICTIONS_FROZEN.json"
+    metric_freeze_sha=_sha256(metric_freeze_path)
+    projection_summary={}
+    projection_axis_stats={}
+    if projection_root is not None:
+        proj_freeze_path=projection_root/"PROJECTION_DIAGNOSTICS_FROZEN.json"
+        proj_sidecar=projection_root/"PROJECTION_DIAGNOSTICS_FROZEN.sha256"
+        if not proj_freeze_path.is_file() or not proj_sidecar.is_file():
+            raise RuntimeError("frozen projection consistency diagnostic is required")
+        proj_freeze_sha=_sha256(proj_freeze_path)
+        if proj_sidecar.read_text(encoding="ascii").split()[0]!=proj_freeze_sha:
+            raise RuntimeError("projection diagnostic freeze sidecar mismatch")
+        proj_freeze=json.loads(proj_freeze_path.read_text(encoding="utf-8"))
+        if proj_freeze.get("prediction_freeze_sha256")!=metric_freeze_sha:
+            raise RuntimeError("projection diagnostic was computed from another V3 prediction freeze")
+        for item in proj_freeze.get("files",[]):
+            source=projection_root/item["path"]
+            if not source.is_file() or source.stat().st_size!=item.get("bytes") or _sha256(source)!=item.get("sha256"):
+                raise RuntimeError(f"projection diagnostic artifact changed: {item.get('path')}")
+        projection_summary=json.loads((projection_root/"projection_consistency_summary.json").read_text(encoding="utf-8"))
+        with (projection_root/"projection_by_edge.csv").open(encoding="utf-8-sig",newline="") as stream:
+            edge_rows=list(csv.DictReader(stream))
+        for axis in "LWH":
+            group=[row for row in edge_rows if row.get("axis")==axis]
+            visible=[row for row in group if row.get("status") in {"visible_matched","projection_mismatch"}]
+            matched=sum(row.get("status")=="visible_matched" for row in visible)
+            distances=[float(row["median_nearest_evidence_distance_px"]) for row in visible
+                if row.get("median_nearest_evidence_distance_px") not in ("","None")]
+            projection_axis_stats[axis]={"projectable_nonoccluded_edges":len(visible),
+                "visible_match_rate":matched/max(len(visible),1),
+                "median_nearest_evidence_distance_px":median(distances) if distances else None}
+        object_axis_projection_stats={}
+        for physical_id,axis in (("R01_cabinet_02","H"),("R01_cabinet_02","L"),
+            ("R01_cabinet_04","H"),("R01_monitor_01","H"),("R01_whiteboard_02","H")):
+            visible=[row for row in edge_rows if row.get("physical_object_id")==physical_id
+                and row.get("axis")==axis and row.get("status") in {"visible_matched","projection_mismatch"}]
+            matched=sum(row.get("status")=="visible_matched" for row in visible)
+            distances=[float(row["median_nearest_evidence_distance_px"]) for row in visible
+                if row.get("median_nearest_evidence_distance_px") not in ("","None")]
+            object_axis_projection_stats[f"{physical_id}:{axis}"]={
+                "visible_match_count":matched,"projectable_nonoccluded_edge_count":len(visible),
+                "visible_match_rate":matched/max(len(visible),1),
+                "median_nearest_evidence_distance_px":median(distances) if distances else None}
+        total_visible=sum(x["projectable_nonoccluded_edges"] for x in projection_axis_stats.values())
+        total_matched=sum(
+            sum(row.get("status")=="visible_matched" for row in edge_rows
+                if row.get("axis")==axis and row.get("status") in {"visible_matched","projection_mismatch"})
+            for axis in "LWH")
+        visible_distances=[float(row["median_nearest_evidence_distance_px"]) for row in edge_rows
+            if row.get("status") in {"visible_matched","projection_mismatch"}
+            and row.get("median_nearest_evidence_distance_px") not in ("","None")]
+        projection_summary["package_projection_metrics"]={"diagnostic_freeze_sha256":proj_freeze_sha,
+            "projectable_nonoccluded_edges":total_visible,
+            "visible_edge_match_rate":total_matched/max(total_visible,1),
+            "median_nearest_evidence_distance_px":median(visible_distances) if visible_distances else None,
+            "p95_nearest_evidence_distance_px":_percentile(visible_distances,.95),
+            "nearest_2d_evidence_distance_by_axis":projection_axis_stats,
+            "selected_object_axis_diagnostics":object_axis_projection_stats}
     room_inputs=metric_summary.get("room_dimensions_m",{})
     objects=prediction.get("objects",[])
     by_pred={str(obj.get("physical_object_id")):obj for obj in objects}
@@ -71,7 +140,10 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
     for row in evaluated:
         matched_by_pred[str(row.get("prediction_physical_object_id",""))].append(row)
 
-    out.mkdir(parents=True,exist_ok=False);image_dir=out/"input_images";image_dir.mkdir()
+    out.mkdir(parents=True,exist_ok=False)
+    if projection_root is not None:
+        shutil.copytree(projection_root,out/"projection_diagnostics")
+    image_dir=out/"input_images";image_dir.mkdir()
     image_list_path=project_root/"inference_image_list.csv"
     blind_root=project_root/"blind_input"
     image_manifest=[]
@@ -233,6 +305,40 @@ def build_delivery(metric_root:Path,evaluator_input:Path,evaluator_output:Path,
             err=" / ".join(_n(row.get(f"abs_error_{axis}_cm"),1) for axis in "LWH")))
     selected=len(metric_summary.get("qwen_selected_object_ids",[]))
     viewer="viewer_v3_metric.html" if (out/"viewer_v3_metric.html").is_file() else None
+    projection=projection_summary.get("package_projection_metrics",{})
+    projection_axis_table=[]
+    for axis in "LWH":
+        item=projection.get("nearest_2d_evidence_distance_by_axis",{}).get(axis,{})
+        projection_axis_table.append(f"| {axis} | {item.get('projectable_nonoccluded_edges',0)} | "
+            f"{_n(item.get('visible_match_rate')*100 if item.get('visible_match_rate') is not None else None,1)}% | "
+            f"{_n(item.get('median_nearest_evidence_distance_px'),1)} px |")
+    selected_object_projection=[]
+    for key,item in projection.get("selected_object_axis_diagnostics",{}).items():
+        selected_object_projection.append(f"| {key} | {item.get('visible_match_count')}/{item.get('projectable_nonoccluded_edge_count')} | "
+            f"{_n(item.get('visible_match_rate')*100 if item.get('visible_match_rate') is not None else None,1)}% | "
+            f"{_n(item.get('median_nearest_evidence_distance_px'),1)} px |")
+    projection_example=projection_root/"projection_overlays"/"still_still_IMG_20261201_155603_projected.jpg" if projection_root else None
+    projection_example_link=("示例：[查看 155603 视角的投影叠加图]"
+        "(projection_diagnostics/projection_overlays/still_still_IMG_20261201_155603_projected.jpg)。"
+        if projection_example and projection_example.is_file() else "")
+    projection_section=(f"""## 三维线段投影到照片的诊断
+
+投影输入来自冻结 V3 3D 框/轴线、相机内外参、VGGT 相机空间深度遮挡图、RGB Canny 边缘和 SAM 掩膜边界。共检查 {projection_summary.get('projected_edge_observation_count',0)} 个线段视角观测；只在画面内且未判为遮挡的边上计算可见匹配率。
+
+- 可见且非遮挡边：{projection.get('projectable_nonoccluded_edges',0)}；其中贴近 RGB 边缘或 SAM 边界的比例 **{_n((projection.get('visible_edge_match_rate') or 0)*100,1)}%**。
+- 到最近图像边缘/掩膜边界的中位残差 **{_n(projection.get('median_nearest_evidence_distance_px'),1)} px**，P95 **{_n(projection.get('p95_nearest_evidence_distance_px'),1)} px**。
+- 这是相对 VGGT 坐标系中的投影一致性量，不是米制误差。统一改变 m/VGGT-unit 比例不会改变像素投影；投影偏差更可能来自 3D 中心/轴/范围、相机姿态、2D 掩膜/边缘或对象关联。
+
+| 轴 | 可见、非遮挡边数 | 图像边界匹配率 | 中位残差 |
+|---|---:|---:|---:|
+{chr(10).join(projection_axis_table)}
+
+| 对象/轴 | 匹配边 / 可比较边 | 匹配率 | 中位残差 |
+|---|---:|---:|---:|
+{chr(10).join(selected_object_projection)}
+
+逐视角叠加照片与逐线段 CSV 见 projection_diagnostics/，其中每条线保留投影像素坐标、status、遮挡率和匹配分数。{projection_example_link}低匹配不单独证明 3D 坐标错误：某些 OBB 边在真实照片里本来不可见或没有明显纹理边缘。
+""" if projection_summary else "")
     report=f"""# Office 235 · GeoFactor V3 米制结果
 
 ## 标定输入与总体结果
@@ -266,13 +372,15 @@ MAPE 定义为各匹配轴 abs(prediction - ground_truth) / abs(ground_truth) ×
 
 可逐轴检查的匹配行见 matched_axis_errors.csv；全部预测对象见 furniture_predictions_and_errors.csv。
 
+{projection_section}
+
 ## 输入图像清单
 
 原始模型输入图像已平铺整理在 input_images/，文件名映射、原始相对路径及 SHA-256 见 input_image_manifest.csv。
 
 ## 三维展示
 
-{f'[打开独立 3D Viewer]({viewer})' if viewer else '本轮未生成 Viewer。'} Viewer 为完整 WebGL 3D 展示，包含米制估计标签；页面标注的房间输入是 4.770 m × 3.035 m。
+{f'[打开独立 3D Viewer]({viewer})' if viewer else '本轮未生成 Viewer。'} Viewer 为完整 WebGL 3D 展示，包含米制估计标签；页面标注的房间输入是 {_n(room_inputs.get('room_length'),3)} m × {_n(room_inputs.get('room_width'),3)} m。
 
 ## 数据隔离与状态
 
@@ -306,10 +414,13 @@ def main()->int:
     parser.add_argument("--project-root",type=Path,required=True)
     parser.add_argument("--run-root",type=Path,required=True)
     parser.add_argument("--interaction-root",type=Path,default=None)
+    parser.add_argument("--projection-root",type=Path,default=None,
+        help="Frozen V3 3D-to-2D reprojection diagnostics to include in the delivery package")
     parser.add_argument("--out",type=Path,required=True)
     args=parser.parse_args()
     print(json.dumps(build_delivery(args.metric_root,args.evaluator_input,args.evaluator_output,
-        args.project_root,args.out,args.run_root,args.interaction_root),ensure_ascii=False,indent=2))
+        args.project_root,args.out,args.run_root,args.interaction_root,args.projection_root),
+        ensure_ascii=False,indent=2))
     return 0
 
 
