@@ -42,6 +42,13 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def _enable_metric_dimension_labels(html:str)->str:
+    toggle='<input id="show3dDimensions" type="checkbox">'
+    if toggle not in html:
+        raise RuntimeError("3D viewer is missing the estimated-metric dimension-label control")
+    return html.replace(toggle,'<input id="show3dDimensions" type="checkbox" checked>',1)
+
+
 def _build_v3_viewer(predictions_path:Path,source_root:Path,out:Path,route:dict)->tuple[Path,Path]:
     """Create a viewer sandbox without an evaluator directory or GT artifacts."""
     source_root=source_root.resolve();workspace=out/"viewer_source"
@@ -81,7 +88,8 @@ def _build_v3_viewer(predictions_path:Path,source_root:Path,out:Path,route:dict)
         "border:1px solid #4b8292;border-radius:10px;background:#122530;color:#d8f2f5;font:600 14px/1.5 system-ui\">"
         f"GeoFactor V3 candidate: {scale_text}; confidence={confidence}. {anchor_text} Furniture dimensions are estimates from "
         "Qwen size-range priors and/or room anchors, not measurements. Viewer source was frozen V2.5 geometry.</aside>")
-    html=viewer.read_text(encoding="utf-8").replace("<body>","<body>"+banner,1)
+    html=_enable_metric_dimension_labels(viewer.read_text(encoding="utf-8"))
+    html=html.replace("<body>","<body>"+banner,1)
     viewer.write_text(html,encoding="utf-8")
     manifest=json.loads(viewer_manifest.read_text(encoding="utf-8"))
     manifest["viewer_sha256"]=_sha256(viewer)

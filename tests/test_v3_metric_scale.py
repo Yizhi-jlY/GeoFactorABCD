@@ -297,6 +297,11 @@ class MetricFusionTests(unittest.TestCase):
 
 
 class MetricScaleIntegrationTests(unittest.TestCase):
+    def test_metric_viewer_shows_estimated_dimension_labels_by_default(self):
+        html='<input id="show3dDimensions" type="checkbox">'
+        result=metric_scale_module._enable_metric_dimension_labels(html)
+        self.assertIn('id="show3dDimensions" type="checkbox" checked',result)
+
     def test_office235_delivery_bundles_viewer_inputs_predictions_and_matched_errors(self):
         import csv,hashlib
         with tempfile.TemporaryDirectory() as tmp:
