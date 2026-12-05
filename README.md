@@ -29,6 +29,10 @@ The metric workflow requires a local V2.1 frozen prediction set and explicit roo
 
 The current V2.5 implementation does not contain Qwen-to-3D iterative feedback, a global joint camera/object optimizer, or matrix/tensor point-cloud completion. The metric estimates are approximate model outputs, not measurements.
 
+## V3 geometry refinement research candidate
+
+An isolated optional V3 candidate adapter for VGGT-SLAM 2.0, relation-aware mask-supported refitting, 3D-to-2D diagnostics, and fixed-camera reprojection gating is documented in [`docs/V3_GEOMETRY_REFINEMENT_VGGT_SLAM.md`](docs/V3_GEOMETRY_REFINEMENT_VGGT_SLAM.md). It writes a separate frozen candidate and does not change the V2.5 or V3 baseline workflow by default.
+
 ## Metric input template
 
 Edit `config/metric_scale_v25/metric_anchor_config.yaml` locally or pass anchors to the metric workflow. Values are null in the committed template. Do not commit private room dimensions or run-specific anchor files.

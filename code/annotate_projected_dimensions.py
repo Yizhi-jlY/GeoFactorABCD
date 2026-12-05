@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 from pathlib import Path
 
 import cv2
@@ -98,8 +99,8 @@ def _project(points: np.ndarray, ext: np.ndarray, K: np.ndarray) -> tuple[np.nda
 
 
 def _edge_status(a: np.ndarray, b: np.ndarray, ext: np.ndarray, K: np.ndarray,
-                 transform: dict, depth_camera: np.ndarray, edge_distance: np.ndarray,
-                 mask_boundary_distance: np.ndarray, image_size: tuple[int,int],
+                 transform: dict, depth_camera: np.ndarray, mask_support: np.ndarray,
+                 image_size: tuple[int,int],
                  scale_reliable: bool) -> dict:
     t = np.linspace(0, 1, 32)
     p = a[None,:] * (1-t[:,None]) + b[None,:] * t[:,None]
@@ -116,7 +117,6 @@ def _edge_status(a: np.ndarray, b: np.ndarray, ext: np.ndarray, K: np.ndarray,
     ix=np.rint(net_xy[:,0]).astype(int); iy=np.rint(net_xy[:,1]).astype(int)
     valid_net=(ix>=0)&(iy>=0)&(ix<depth_camera.shape[1])&(iy<depth_camera.shape[0])
     occluded=[]; matches=[]
-    diag=float(np.hypot(w,h)); edge_tol=max(4.0, diag*0.0025)
     finite_depth=depth_camera[np.isfinite(depth_camera)]
     depth_tol=max(float(np.percentile(finite_depth,95))*0.012, 0.015) if len(finite_depth) else 0.015
     for j,(x,y,zz) in enumerate(zip(ix,iy,z_in)):
@@ -126,10 +126,10 @@ def _edge_status(a: np.ndarray, b: np.ndarray, ext: np.ndarray, K: np.ndarray,
         occluded.append(bool(np.isfinite(zbuf) and zz > zbuf + depth_tol))
         u,v=uv_in[j]
         px,py=int(round(u)),int(round(v))
-        if 0 <= py < edge_distance.shape[0] and 0 <= px < edge_distance.shape[1]:
-            edge_ok=edge_distance[py,px] <= edge_tol
-            mask_ok=mask_boundary_distance[py,px] <= edge_tol
-            matches.append(bool(edge_ok or mask_ok))
+        if 0 <= py < mask_support.shape[0] and 0 <= px < mask_support.shape[1]:
+            # Unknown wide-angle/radial distortion can bend RGB edges. The
+            # primary test is instance-mask occupancy, not straight-line fit.
+            matches.append(bool(mask_support[py,px]))
         else:
             matches.append(False)
     occ=float(np.mean(occluded)) if occluded else 0.0
@@ -141,9 +141,12 @@ def _edge_status(a: np.ndarray, b: np.ndarray, ext: np.ndarray, K: np.ndarray,
     else:
         status="visible_matched"
     return {"status":status, "projected_samples":int(inside.sum()), "inside_ratio":inside_ratio,
-            "edge_match_score":match, "occluded_ratio":occ, "polyline_px":uv.tolist(),
+            "edge_match_score":match, "mask_occupancy_ratio":match,
+            "mask_support_radius_px":int(max(3, round(math.hypot(w,h)*0.001))),
+            "occluded_ratio":occ, "polyline_px":uv.tolist(),
             "depth_occlusion_test":"VGGT camera-space point-map z buffer",
-            "edge_match_test":"Canny edge distance OR SAM mask boundary distance"}
+            "edge_match_test":"SAM instance-mask occupancy with a small dilation; RGB/Canny line alignment disabled because lens distortion metadata is unavailable",
+            "distortion_handling":"curved image edges are not treated as straight-line constraints"}
 
 
 def _draw_dashed(draw: ImageDraw.ImageDraw, pts: list[tuple[float,float]], color, width=4, dash=10, gap=7):
@@ -185,9 +188,6 @@ def annotate(predictions: Path, geometry_room_path: Path, image_list: Path,
         with Image.open(source) as im:
             canvas=im.convert("RGB").copy()
         W,H=canvas.size
-        gray=cv2.cvtColor(np.asarray(canvas),cv2.COLOR_RGB2GRAY)
-        canny=cv2.Canny(gray,60,160)
-        edge_distance=cv2.distanceTransform((canny==0).astype(np.uint8),cv2.DIST_L2,3)
         view_stem=Path(row["normalized_path"]).stem
         mask_path=sam_root/"masks"/f"{view_stem}.npz"
         masks=(np.load(mask_path,allow_pickle=False)["masks"] if mask_path.is_file() and mask_path.stat().st_size>0
@@ -204,8 +204,9 @@ def annotate(predictions: Path, geometry_room_path: Path, image_list: Path,
             local_idx=int(view_members[0].split("|inst:")[-1])
             mask=mask_by_local.get(local_idx,np.zeros((H,W),bool))
             if mask.shape!=(H,W): continue
-            boundary=mask ^ cv2.erode(mask.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
-            mask_boundary_distance=cv2.distanceTransform((~boundary).astype(np.uint8),cv2.DIST_L2,3)
+            support_radius=max(3,int(round(np.hypot(W,H)*0.001)))
+            support_kernel=cv2.getStructuringElement(cv2.MORPH_ELLIPSE,(support_radius*2+1,support_radius*2+1))
+            mask_support=cv2.dilate(mask.astype(np.uint8),support_kernel).astype(bool)
             if obj.get("geometry_model")=="wall_plane":
                 corners,dims=_plane_corners(obj)
                 edge_axes,plane_values=_plane_edge_axes(obj,scale_reliable)
@@ -228,7 +229,7 @@ def annotate(predictions: Path, geometry_room_path: Path, image_list: Path,
                 conf_label="high" if axis_conf>=0.8 else ("medium" if axis_conf>=0.55 else "low")
                 for edge_idx,(a,b) in enumerate(pairs):
                     rec=_edge_status(corners[a],corners[b],ext[i],K[i],transform_matrix,depth[i],
-                                     edge_distance,mask_boundary_distance,(W,H),scale_reliable)
+                                     mask_support,(W,H),scale_reliable)
                     rec.update({"axis":axis,"edge_index":edge_idx,"label_value":dim_value,
                                 "unit":unit,"axis_confidence":axis_conf,"confidence_level":conf_label})
                     if rec["status"] in {"visible_matched"} and dim_value is not None and axis_conf>=0.55:

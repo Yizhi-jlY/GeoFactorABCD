@@ -131,7 +131,7 @@ def _projected_length(points:list[list[float]],width:int,height:int)->float|None
 
 
 def _edge_pixel_metrics(points:list[list[float]],edge_distance:np.ndarray,mask_distance:np.ndarray|None,
-                        width:int,height:int)->dict[str,Any]:
+                        mask_occupancy_distance:np.ndarray|None,width:int,height:int)->dict[str,Any]:
     poly=np.asarray(points,dtype=np.float64)
     valid=np.isfinite(poly).all(axis=1)&(poly[:,0]>=0)&(poly[:,0]<width)&(poly[:,1]>=0)&(poly[:,1]<height)
     p=poly[valid]
@@ -139,7 +139,8 @@ def _edge_pixel_metrics(points:list[list[float]],edge_distance:np.ndarray,mask_d
         return {"sample_count":0,"rgb_edge_hit_rate":None,"mask_boundary_hit_rate":None,
             "nearest_evidence_hit_rate":None,"median_rgb_edge_distance_px":None,
             "median_mask_boundary_distance_px":None,"median_nearest_evidence_distance_px":None,
-            "p95_nearest_evidence_distance_px":None,"projected_length_px":None}
+            "p95_nearest_evidence_distance_px":None,"median_mask_occupancy_distance_px":None,
+            "p95_mask_occupancy_distance_px":None,"projected_length_px":None}
     x=np.rint(p[:,0]).astype(int);y=np.rint(p[:,1]).astype(int)
     rounded_inside=(x>=0)&(x<width)&(y>=0)&(y<height)
     p=p[rounded_inside];x=x[rounded_inside];y=y[rounded_inside]
@@ -147,11 +148,15 @@ def _edge_pixel_metrics(points:list[list[float]],edge_distance:np.ndarray,mask_d
         return {"sample_count":0,"rgb_edge_hit_rate":None,"mask_boundary_hit_rate":None,
             "nearest_evidence_hit_rate":None,"median_rgb_edge_distance_px":None,
             "median_mask_boundary_distance_px":None,"median_nearest_evidence_distance_px":None,
-            "p95_nearest_evidence_distance_px":None,"projected_length_px":None}
+            "p95_nearest_evidence_distance_px":None,"median_mask_occupancy_distance_px":None,
+            "p95_mask_occupancy_distance_px":None,"projected_length_px":None}
     edge_d=edge_distance[y,x].astype(np.float64)
     mask_d=mask_distance[y,x].astype(np.float64) if mask_distance is not None else np.full(len(p),np.nan)
+    occupancy_d=(mask_occupancy_distance[y,x].astype(np.float64)
+        if mask_occupancy_distance is not None else np.full(len(p),np.nan))
     nearest=np.minimum(edge_d,mask_d) if mask_distance is not None else edge_d
     image_diag=math.hypot(width,height);tol=max(4.0,image_diag*.0025)
+    mask_tol=max(3.0,image_diag*.001)
     return {"sample_count":int(len(p)),
         "rgb_edge_hit_rate":float((edge_d<=tol).mean()),
         "mask_boundary_hit_rate":float((mask_d<=tol).mean()) if mask_distance is not None else None,
@@ -160,6 +165,10 @@ def _edge_pixel_metrics(points:list[list[float]],edge_distance:np.ndarray,mask_d
         "median_mask_boundary_distance_px":float(np.median(mask_d)) if mask_distance is not None else None,
         "median_nearest_evidence_distance_px":float(np.median(nearest)),
         "p95_nearest_evidence_distance_px":float(np.percentile(nearest,95)),
+        "mask_occupancy_hit_rate":float((occupancy_d<=mask_tol).mean()) if mask_occupancy_distance is not None else None,
+        "median_mask_occupancy_distance_px":float(np.median(occupancy_d)) if mask_occupancy_distance is not None else None,
+        "p95_mask_occupancy_distance_px":float(np.percentile(occupancy_d,95)) if mask_occupancy_distance is not None else None,
+        "mask_occupancy_tolerance_px":mask_tol,
         "projected_length_px":_projected_length(points,width,height),"edge_tolerance_px":tol}
 
 
@@ -232,7 +241,8 @@ def _render_all_edges(project_root:Path,blind_root:Path,image_rows:dict[str,dict
 
 
 def evaluate(metric_root:Path,project_root:Path,run_root:Path,out:Path,
-             depth_confidence_quantile:float=.35)->dict[str,Any]:
+             depth_confidence_quantile:float=.35,geometry_override:Path|None=None,
+             camera_poses_override:Path|None=None,room_frame_override:Path|None=None)->dict[str,Any]:
     metric_root=metric_root.resolve();project_root=project_root.resolve()
     run_root=run_root.resolve();out=out.resolve()
     if out.exists():raise FileExistsError(f"refusing to overwrite reprojection analysis: {out}")
@@ -243,14 +253,14 @@ def evaluate(metric_root:Path,project_root:Path,run_root:Path,out:Path,
         raise RuntimeError("V3 prediction does not assert ground_truth_used=false")
     input_list=project_root/"inference_image_list.csv"
     blind_root=project_root/"blind_input"
-    image_rows={r["observation_id"]:r for r in csv.DictReader(
-        input_list.open(encoding="utf-8-sig",newline=""))}
+    with input_list.open(encoding="utf-8-sig",newline="") as stream:
+        image_rows={r["observation_id"]:r for r in csv.DictReader(stream)}
     associations_path=run_root/"instance_associations.json"
-    cameras_path=project_root/"camera_poses.json"
+    cameras_path=Path(camera_poses_override).resolve() if camera_poses_override else project_root/"camera_poses.json"
     if not cameras_path.is_file():cameras_path=run_root/"camera_poses.json"
-    room_frame_path=project_root/"baseline_v2"/"room_frame.json"
+    room_frame_path=Path(room_frame_override).resolve() if room_frame_override else project_root/"baseline_v2"/"room_frame.json"
     if not room_frame_path.is_file():room_frame_path=project_root/"room_frame.json"
-    geometry_path=project_root/"baseline_v2"/"inference_runs"/"run_001"/"model_outputs"/"reconstruction_retry"/"geometry.npz"
+    geometry_path=Path(geometry_override).resolve() if geometry_override else project_root/"baseline_v2"/"inference_runs"/"run_001"/"model_outputs"/"reconstruction_retry"/"geometry.npz"
     if not all(p.is_file() for p in (input_list,associations_path,cameras_path,room_frame_path,geometry_path)):
         missing=[str(p) for p in (input_list,associations_path,cameras_path,room_frame_path,geometry_path) if not p.is_file()]
         raise FileNotFoundError(f"projection inputs are missing: {missing}")
@@ -297,13 +307,15 @@ def evaluate(metric_root:Path,project_root:Path,run_root:Path,out:Path,
             if key not in mask_cache:
                 mask_cache[key]=_load_mask(sam_root,image_row,observation,(height,width))
             mask=mask_cache[key]
-        mask_distance=None
+        mask_distance=None;mask_occupancy_distance=None
         if mask is not None:
             boundary=mask ^ cv2.erode(mask.astype(np.uint8),np.ones((3,3),np.uint8)).astype(bool)
             mask_distance=cv2.distanceTransform((~boundary).astype(np.uint8),cv2.DIST_L2,3)
+            mask_occupancy_distance=cv2.distanceTransform((~mask).astype(np.uint8),cv2.DIST_L2,3)
         for edge in view.get("edges",[]):
             raw_points=edge.get("polyline_px",[])
-            px_metrics=_edge_pixel_metrics(raw_points,meta["distance"],mask_distance,width,height)
+            px_metrics=_edge_pixel_metrics(raw_points,meta["distance"],mask_distance,
+                mask_occupancy_distance,width,height)
             value=edge.get("label_value")
             axis=edge.get("axis")
             rel_length=(float(value) if value is not None and edge.get("unit")!="m" else None)
@@ -384,7 +396,7 @@ def evaluate(metric_root:Path,project_root:Path,run_root:Path,out:Path,
         "pixel_projection_scale_invariant":True,
         "interpretation":{"high_pixel_residual":"camera pose, 3D center/axis/extent, 2D mask, image geometry, or object identity may be wrong",
             "low_pixel_residual_with_large_metric_size_error":"absolute metre scale or incomplete full-object extent is more likely",
-            "limitation":"RGB edges and SAM mask boundaries are weak 2D evidence; a low residual is not a proof of 3D correctness. Uniformly changing metres-per-VGGT-unit alone cannot change a pinhole projection when points and camera poses share the same scale."},
+            "limitation":"visible_matched status is based on projected samples occupying the matching SAM instance mask (with a small dilation) and camera-space depth censoring; RGB/Canny alignment is diagnostic only because radial lens distortion metadata is unavailable. Mask consistency does not prove full-object 3D correctness. Uniformly changing metres-per-VGGT-unit alone cannot change a pinhole projection when points and camera poses share the same scale."},
         "geometry_derivation":geometry_manifest,
         "inputs_sha256":{"predictions":_sha256(prediction_path),"metric_freeze":freeze_sha,
             "camera_poses":_sha256(cameras_path),"image_list":_sha256(input_list),
@@ -413,9 +425,17 @@ def main()->int:
     parser.add_argument("--metric-root",type=Path,required=True)
     parser.add_argument("--project-root",type=Path,required=True)
     parser.add_argument("--v25-run-root",type=Path,required=True)
+    parser.add_argument("--geometry-override",type=Path,default=None,
+        help="Alternative frozen point-map archive aligned to the candidate camera frame")
+    parser.add_argument("--camera-poses-override",type=Path,default=None,
+        help="Alternative camera intrinsics/extrinsics for the candidate geometry")
+    parser.add_argument("--room-frame-override",type=Path,default=None,
+        help="Room frame for geometry_override; use identity when geometry is already in the room frame")
     parser.add_argument("--out",type=Path,required=True)
     args=parser.parse_args()
-    result=evaluate(args.metric_root,args.project_root,args.v25_run_root,args.out)
+    result=evaluate(args.metric_root,args.project_root,args.v25_run_root,args.out,
+        geometry_override=args.geometry_override,camera_poses_override=args.camera_poses_override,
+        room_frame_override=args.room_frame_override)
     print(json.dumps(result,ensure_ascii=False,indent=2))
     return 0
 
