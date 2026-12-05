@@ -4,6 +4,12 @@ from __future__ import annotations
 import math
 from typing import Any
 
+FURNITURE_SIZE_PRIOR_CATEGORIES=frozenset({
+    "bed","mattress","bedside_table","wardrobe","desk","table","dining_chair","chair",
+    "sofa","stool","cabinet","bookcase","whiteboard","tv","monitor","printer","humidifier",
+    "plant","lamp","fan","refrigerator","kitchen_cabinet","countertop","sink","stove","oven",
+    "microwave","washing_machine","vanity"})
+
 
 def _range(value:Any)->tuple[float,float]|None:
     if not isinstance(value,(list,tuple)) or len(value)!=2:return None

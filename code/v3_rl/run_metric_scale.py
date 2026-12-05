@@ -21,7 +21,8 @@ if str(CODE_ROOT) not in sys.path:
 from metric_scale.v21_cuboid_meter import _relative_edge, run as run_room_anchor_route, scale_all_edges
 from v3_rl.furniture_prior_scale import estimate_scale
 from v3_rl.metric_fusion import fuse_scale_evidence
-from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors
+from v3_rl.qwen_size_prior import (FURNITURE_SIZE_PRIOR_CATEGORIES,
+    validate_and_convert_qwen_priors)
 
 
 def _read(path: Path) -> dict[str, Any]:
@@ -179,9 +180,14 @@ def _run_room_route(args: argparse.Namespace, out: Path, config_path: Path | Non
 
 
 def _prior_evidence(objects: list[dict[str, Any]], response: dict[str, Any]) -> list[dict[str, Any]]:
-    selected = list(dict.fromkeys(str(x) for x in response.get("supporting_object_ids", [])))
+    raw_selected=response.get("supporting_object_ids",[])
+    if not isinstance(raw_selected,list):raw_selected=[]
+    selected = list(dict.fromkeys(str(x) for x in raw_selected))
     by_id = {str(x.get("physical_object_id", x.get("id", ""))): x for x in objects}
     category_by_id = response.get("category_by_object", {})
+    if not isinstance(category_by_id,dict):category_by_id={}
+    visibility_by_id=response.get("object_visibility_by_id",{})
+    if not isinstance(visibility_by_id,dict):visibility_by_id={}
     evidence = []
     for object_id in selected:
         obj = by_id.get(object_id)
@@ -199,11 +205,15 @@ def _prior_evidence(objects: list[dict[str, Any]], response: dict[str, Any]) -> 
             except (TypeError, ValueError):
                 axis_weights[axis] = 0.5
         category = category_by_id.get(object_id, obj.get("category", "other"))
+        visibility=visibility_by_id.get(object_id,obj.get("visibility_state",obj.get("visible","unknown")))
+        visibility_aliases={"visible":"full","unoccluded":"full","partially_visible":"partial",
+            "partially_occluded":"partial","hidden":"occluded"}
+        visibility=visibility_aliases.get(str(visibility).lower(),str(visibility).lower())
         evidence.append({
             "physical_object_id": object_id,
             "category": str(category),
             "observed_extent_vggt_units": extents,
-            "visibility_state": obj.get("visibility_state", "unknown"),
+            "visibility_state": visibility,
             "axis_weights": axis_weights,
             "sigma_log": {axis: 0.12 for axis in "LWH"},
             "qwen_selection_rationale": response.get("rationale"),
@@ -250,6 +260,34 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
                 "supporting_anchors":room_route.get("supporting_anchors",[]),
                 "route_file":str(room_route_path) if room_route_path else None,
                 "anchor_inputs":supplied}
+
+    raw_qwen_priors=qwen.get("qwen_furniture_size_priors")
+    if isinstance(raw_qwen_priors,dict):
+        original_support_ids=qwen.get("supporting_object_ids",[])
+        if not isinstance(original_support_ids,list):original_support_ids=[]
+        qwen["qwen_furniture_size_priors"]={key:value for key,value in raw_qwen_priors.items()
+            if isinstance(value,dict) and value.get("category") in FURNITURE_SIZE_PRIOR_CATEGORIES}
+        eligible_keys=set(qwen["qwen_furniture_size_priors"])
+        raw_object_map=qwen.get("object_subtype_by_id")
+        if not isinstance(raw_object_map,dict) or not raw_object_map:
+            raw_object_map=qwen.get("category_by_object",{})
+        if not isinstance(raw_object_map,dict):raw_object_map={}
+        qwen["object_subtype_by_id"]={str(oid):str(key) for oid,key in raw_object_map.items()
+            if str(key) in eligible_keys}
+        raw_support_ids=qwen.get("supporting_object_ids",[])
+        if not isinstance(raw_support_ids,list):raw_support_ids=[]
+        qwen["supporting_object_ids"]=[str(oid) for oid in raw_support_ids
+            if str(oid) in qwen["object_subtype_by_id"]]
+        qwen["non_furniture_supporting_object_ids_dropped"]=sorted(
+            set(map(str,original_support_ids))-set(qwen["supporting_object_ids"]))
+        has_room_anchors=bool(qwen.get("room_anchor_candidates"))
+        if has_room_anchors and qwen["supporting_object_ids"]:
+            qwen["scale_source"]="room_anchor_and_furniture_prior"
+        elif qwen["supporting_object_ids"]:
+            qwen["scale_source"]="furniture_prior"
+        elif has_room_anchors:
+            qwen["scale_source"]="room_anchor"
+        else:qwen["scale_source"]="relative_only"
 
     furniture_result=None;furniture_candidate=None
     priors_doc=None

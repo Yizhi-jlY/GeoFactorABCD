@@ -95,7 +95,16 @@ def fuse_scale_evidence(room_anchor: dict[str, Any] | None,
     estimate=math.exp((w1*log_room+w2*log_furniture)/(w1+w2))
     sigma=math.sqrt(1.0/(w1+w2))
     ci=[estimate*math.exp(-1.96*sigma),estimate*math.exp(1.96*sigma)]
-    confidence="high" if room["reliability"]>=0.75 and furniture["reliability"]>=0.70 else "medium"
+    room_confidence=str(room.get("confidence",room.get("scale_confidence","low"))).lower()
+    furniture_confidence=str(furniture.get("confidence",furniture.get("scale_confidence","low"))).lower()
+    if room_confidence=="high" and furniture_confidence=="high" \
+            and room["reliability"]>=0.85 and furniture["reliability"]>=0.85:
+        confidence="high"
+    elif room_confidence in {"high","medium"} and furniture_confidence in {"high","medium"} \
+            and room["reliability"]>=0.50 and furniture["reliability"]>=0.50:
+        confidence="medium"
+    else:
+        confidence="low"
     return {"status":"approximate_estimate_fused","scale_m_per_vggt_unit":estimate,
         "scale_ci95":ci,"confidence":confidence,"identifiability":"two_route_consistent_estimate",
         "selected_route":"room_anchor+public_furniture_prior","relative_disagreement":math.expm1(delta),

@@ -25,7 +25,8 @@ sys.path.insert(0, str(PROJECT))
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from geofactor.providers.qwen import QwenVL  # noqa: E402
 from v3_rl.floorplan_evidence import normalize_room_anchor_candidates  # noqa: E402
-from v3_rl.qwen_size_prior import validate_and_convert_qwen_priors  # noqa: E402
+from v3_rl.qwen_size_prior import (FURNITURE_SIZE_PRIOR_CATEGORIES,
+    validate_and_convert_qwen_priors)  # noqa: E402
 
 RELATIONS = {"occluded_by", "supported_by", "rests_on", "touching", "adjacent_to",
              "parallel_to", "perpendicular_to", "in_front_of", "behind",
@@ -436,6 +437,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
         for oid,row in sorted(id_to_obj.items()):
             cls=classification_by_object.get(oid,{})
             category=str(cls.get("category",row.get("category","other")))
+            if category not in FURNITURE_SIZE_PRIOR_CATEGORIES:continue
             subtype=str(cls.get("subtype",row.get("qwen_subtype",category)))
             key=re.sub(r"[^a-z0-9]+","_",subtype.strip().lower()).strip("_") or "other"
             size_groups.setdefault(key,{"prior_key":key,"category":category,"subtype":subtype,
@@ -505,6 +507,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
             key=object_prior_keys.get(oid)
             if key in qwen_priors:return key,qwen_priors[key]
             category=str(row.get("category","other"))
+            if category not in FURNITURE_SIZE_PRIOR_CATEGORIES:return category,None
             direct=row.get("prior_distribution") or public_prior_categories.get(category)
             if isinstance(direct,dict):return category,direct
             return category,None
@@ -551,6 +554,7 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
         selected=[]
         for oid in dict.fromkeys(str(x) for x in raw_ids if str(x) in id_to_obj):
             row=id_to_obj[oid]
+            if str(row.get("category","other")) not in FURNITURE_SIZE_PRIOR_CATEGORIES:continue
             proposed_key=str(proposed_categories.get(oid,prior_by_id[oid][0]))
             prior=qwen_priors.get(proposed_key) or prior_by_id[oid][1]
             empirical=public_prior_categories.get(proposed_key) or row.get("prior_distribution")
@@ -579,6 +583,8 @@ def _review_metric_scale(model, request: dict, visibility_by_object: dict[str,st
         "room_anchor_candidates":extracted,"supporting_anchor_ids":[x["anchor_id"] for x in extracted],
         "axis_mapping":{x["anchor_id"]:x["room_axis"] for x in extracted},
         "supporting_object_ids":support_ids,"category_by_object":category_by_object,
+        "object_visibility_by_id":{oid:str(row.get("visibility_state","unknown"))
+            for oid,row in id_to_obj.items()},
         "qwen_furniture_size_priors":qwen_prior_doc.get("qwen_furniture_size_priors",{}),
         "object_subtype_by_id":qwen_prior_doc.get("object_subtype_by_id",{}),
         "qwen_prior_rejections":qwen_prior_doc.get("rejected_prior_rows",[]),

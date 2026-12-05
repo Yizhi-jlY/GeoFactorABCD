@@ -128,6 +128,18 @@ def main()->int:
                             "--scale-evidence-out",str(scale_evidence_out)])
         code=_run(command,qwen_log)
         qwen_status="done" if code==0 else f"failed_exit_{code}"
+    metric_evidence_input=scale_evidence_out
+    visibility_enrichment_status="not_requested"
+    if args.run_metric_scale and qwen_status=="done" and scale_request is not None and scale_evidence_out.is_file():
+        enriched_evidence=relation_dir/"qwen_scale_evidence_metric_input.json"
+        enrich_command=[sys.executable,str(CODE/"v3_rl"/"enrich_scale_evidence_visibility.py"),
+            "--qwen-scale-evidence",str(scale_evidence_out),
+            "--qwen-relations",str(relation_response),
+            "--scale-request",str(scale_request),"--out",str(enriched_evidence)]
+        enrich_log=relation_dir/"scale_evidence_visibility_enrichment.log"
+        enrich_exit=_run(enrich_command,enrich_log)
+        visibility_enrichment_status="done" if enrich_exit==0 else f"failed_exit_{enrich_exit}"
+        if enrich_exit==0:metric_evidence_input=enriched_evidence
     room_frame=run_root/"room_frame.json"
     if not room_frame.is_file():room_frame=project_root/"room_frame.json"
     if not room_frame.is_file():room_frame=project_root/"geometry_room_frame.json"
@@ -149,7 +161,6 @@ def main()->int:
     physics_log=out/"physics_optimizer.log"
     physics_exit=_run(command,physics_log)
     metric_scale_status="not_run";metric_scale_exit=None;metric_scale_dir=None;metric_scale_log=None
-    metric_evidence=args.scale_evidence_out.resolve() if args.scale_evidence_out is not None else scale_evidence_out
     object_recall_status="not_run"
     object_recall_dir=None
     recall_exit=None
@@ -211,8 +222,8 @@ def main()->int:
             metric_command.extend(["--v22-source",str(args.metric_v22_source.resolve())])
         if metric_furniture_priors is not None:
             metric_command.extend(["--furniture-priors",str(metric_furniture_priors)])
-        if metric_evidence.is_file():
-            metric_command.extend(["--qwen-scale-evidence",str(metric_evidence)])
+        if metric_evidence_input.is_file():
+            metric_command.extend(["--qwen-scale-evidence",str(metric_evidence_input)])
         metric_scale_exit=_run(metric_command,metric_scale_log)
         metric_scale_status="done" if metric_scale_exit==0 else f"failed_exit_{metric_scale_exit}"
     elif args.run_metric_scale:
@@ -225,7 +236,9 @@ def main()->int:
         "qwen_log":str(qwen_log) if args.run_qwen else None,"physics_exit_code":physics_exit,
         "scale_evidence_request":str(scale_request) if scale_request is not None else None,
         "scale_evidence_request_build_status":scale_request_build_status,
-        "scale_evidence_out":str(metric_evidence) if scale_request is not None or args.scale_evidence_out is not None else None,
+        "scale_evidence_out":str(scale_evidence_out) if scale_request is not None or args.scale_evidence_out is not None else None,
+        "metric_scale_evidence_input":str(metric_evidence_input) if metric_evidence_input.is_file() else None,
+        "scale_evidence_visibility_enrichment_status":visibility_enrichment_status,
         "metric_scale_status":metric_scale_status,"metric_scale_exit_code":metric_scale_exit,
         "metric_furniture_priors":str(metric_furniture_priors) if metric_furniture_priors else None,
         "metric_scale_dir":str(metric_scale_dir) if metric_scale_dir else None,
