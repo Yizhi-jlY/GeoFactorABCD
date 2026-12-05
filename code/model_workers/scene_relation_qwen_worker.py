@@ -151,37 +151,44 @@ def _validate_row(row: dict, known_ids: set[str], view_id: str,
 
 
 def _reserve_gpu(min_free_mib: int,wait_seconds:int=0):
-    """Use the shared RoomIntel lock, then recheck free VRAM before loading Qwen."""
+    """Lock one GPU with enough free VRAM; GPU utilization does not gate admission."""
     import fcntl
     deadline=time.time()+max(0,int(wait_seconds))
     while True:
-        lock=Path("/tmp/roomintel_gpu.lock").open("a+")
-        try:
-            fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:
-            lock.close();selected=None;reason="shared GPU lock is busy"
-        else:
+        result=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
+            "--format=csv,noheader,nounits"],check=True,capture_output=True,text=True,timeout=20)
+        cards=[]
+        for line in result.stdout.splitlines():
+            cols=[x.strip() for x in line.split(",")]
+            if len(cols)==3:
+                row={"index":int(cols[0]),"free_mib":int(cols[1]),"total_mib":int(cols[2])}
+                if row["free_mib"]>=min_free_mib:cards.append(row)
+        selected=None;busy=[]
+        for row in sorted(cards,key=lambda x:x["free_mib"],reverse=True):
+            lock=Path(f"/tmp/geofactor_v3_gpu_{row['index']}.lock").open("a+")
+            try:fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close();busy.append(row["index"]);continue
             try:
-                result=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
+                verify=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
                     "--format=csv,noheader,nounits"],check=True,capture_output=True,text=True,timeout=20)
-                cards=[]
-                for line in result.stdout.splitlines():
-                    cols=[x.strip() for x in line.split(",")]
-                    if len(cols)==3:
-                        row={"index":int(cols[0]),"free_mib":int(cols[1]),"total_mib":int(cols[2])}
-                        if row["free_mib"]>=min_free_mib:cards.append(row)
-                if cards:
-                    selected=max(cards,key=lambda x:x["free_mib"])
-                    os.environ["CUDA_VISIBLE_DEVICES"]=str(selected["index"])
-                    return lock,selected
-                selected=None;reason=f"no GPU has {min_free_mib} MiB free"
+                current={int(x.strip().split(",")[0]):[int(v.strip()) for v in x.strip().split(",")[1:]]
+                    for x in verify.stdout.splitlines() if len(x.strip().split(","))==3}
+                free,total=current.get(row["index"],[0,row["total_mib"]])
+                if free>=min_free_mib:
+                    row.update({"free_mib":free,"total_mib":total})
+                    os.environ["CUDA_VISIBLE_DEVICES"]=str(row["index"])
+                    selected=(lock,row);break
             except Exception:
                 fcntl.flock(lock.fileno(),fcntl.LOCK_UN);lock.close();raise
             fcntl.flock(lock.fileno(),fcntl.LOCK_UN);lock.close()
+        if selected is not None:return selected
+        reason=(f"no unlocked GPU has {min_free_mib} MiB free; qualifying cards are locked: {busy}"
+            if cards else f"no GPU has {min_free_mib} MiB free")
         if time.time()>=deadline:
             raise RuntimeError(f"{reason}; no model was loaded")
-        print(f"Waiting for Qwen admission: {reason}; retry in 60 seconds",flush=True)
-        time.sleep(min(60,max(1,deadline-time.time())))
+        print(f"Waiting for a Qwen GPU with enough free VRAM (utilization is ignored): {reason}; retry in 30 seconds",flush=True)
+        time.sleep(min(30,max(1,deadline-time.time())))
 
 
 def _review_views(model, active_views, rows_by_view, image_rows, blind_root):

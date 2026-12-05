@@ -31,32 +31,40 @@ def _sha256(path:Path)->str:
 
 
 def _reserve_gpu(min_free_mib:int,wait_hours:float):
-    lock_path=Path("/tmp/roomintel_gpu.lock");deadline=time.time()+max(0.0,wait_hours)*3600
+    deadline=time.time()+max(0.0,wait_hours)*3600
     while True:
-        lock=lock_path.open("a+")
-        try:fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
-        except BlockingIOError:
-            lock.close();reason="shared GPU lock is busy"
-        else:
+        proc=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
+            "--format=csv,noheader,nounits"],check=True,capture_output=True,text=True,timeout=20)
+        cards=[]
+        for line in proc.stdout.splitlines():
+            cols=[x.strip() for x in line.split(",")]
+            if len(cols)==3:
+                card={"index":int(cols[0]),"free_mib":int(cols[1]),"total_mib":int(cols[2])}
+                if card["free_mib"]>=min_free_mib:cards.append(card)
+        selected=None;busy=[]
+        for card in sorted(cards,key=lambda x:x["free_mib"],reverse=True):
+            lock=Path(f"/tmp/geofactor_v3_gpu_{card['index']}.lock").open("a+")
+            try:fcntl.flock(lock.fileno(),fcntl.LOCK_EX|fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close();busy.append(card["index"]);continue
             try:
-                proc=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
+                verify=subprocess.run(["nvidia-smi","--query-gpu=index,memory.free,memory.total",
                     "--format=csv,noheader,nounits"],check=True,capture_output=True,text=True,timeout=20)
-                cards=[]
-                for line in proc.stdout.splitlines():
-                    cols=[x.strip() for x in line.split(",")]
-                    if len(cols)==3:
-                        card={"index":int(cols[0]),"free_mib":int(cols[1]),"total_mib":int(cols[2])}
-                        if card["free_mib"]>=min_free_mib:cards.append(card)
-                if cards:
-                    selected=max(cards,key=lambda x:x["free_mib"])
-                    os.environ["CUDA_VISIBLE_DEVICES"]=str(selected["index"])
-                    return lock,selected
-                reason=f"no GPU has {min_free_mib} MiB free"
+                current={int(x.strip().split(",")[0]):[int(v.strip()) for v in x.strip().split(",")[1:]]
+                    for x in verify.stdout.splitlines() if len(x.strip().split(","))==3}
+                free,total=current.get(card["index"],[0,card["total_mib"]])
+                if free>=min_free_mib:
+                    card.update({"free_mib":free,"total_mib":total})
+                    os.environ["CUDA_VISIBLE_DEVICES"]=str(card["index"])
+                    selected=(lock,card);break
             except Exception:
                 fcntl.flock(lock.fileno(),fcntl.LOCK_UN);lock.close();raise
             fcntl.flock(lock.fileno(),fcntl.LOCK_UN);lock.close()
+        if selected is not None:return selected
+        reason=(f"no unlocked GPU has {min_free_mib} MiB free; qualifying cards are locked: {busy}"
+            if cards else f"no GPU has {min_free_mib} MiB free")
         if time.time()>=deadline:raise RuntimeError(f"GPU admission timeout: {reason}; no model loaded")
-        print(f"Waiting for V3 P0 GPU admission: {reason}; retry in 60s",flush=True)
+        print(f"Waiting for a V3 training GPU with enough free VRAM (utilization is ignored): {reason}; retry in 30s",flush=True)
         time.sleep(min(60,max(1,deadline-time.time())))
 
 
